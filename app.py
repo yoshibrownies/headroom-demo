@@ -11,6 +11,19 @@ import sys
 if not hasattr(datetime, "UTC"):
     datetime.UTC = datetime.timezone.utc
 
+# This account's Gradio Spaces run on ZeroGPU hardware, which refuses to start an app with no `@spaces.GPU`
+# function ("No @spaces.GPU function detected during startup"). The demo needs no GPU: this does nothing
+# and is never called. Without the `spaces` package (anywhere but a Space) it is simply not defined.
+try:
+    import spaces
+
+    @spaces.GPU
+    def _gpu_placeholder() -> None:
+        return None
+
+except ImportError:
+    pass
+
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
 os.environ["HEADROOM_DEMO"] = "1"
 
