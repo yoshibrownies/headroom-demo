@@ -3,8 +3,9 @@ title: Headroom demo
 emoji: 🛋️
 colorFrom: green
 colorTo: gray
-sdk: docker
-app_port: 7860
+sdk: gradio
+python_version: "3.13"
+app_file: app.py
 pinned: false
 short_description: Headroom on made-up data: prompt scores, token habits and advice.
 ---
