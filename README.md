@@ -7,6 +7,7 @@ sdk: gradio
 python_version: "3.13"
 app_file: app.py
 pinned: false
+license: mit
 short_description: Headroom on made-up data: prompt scores, token habits and advice.
 ---
 
