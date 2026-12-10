@@ -4,7 +4,7 @@ emoji: 🛋️
 colorFrom: green
 colorTo: gray
 sdk: gradio
-python_version: "3.13"
+python_version: "3.12"
 app_file: app.py
 pinned: false
 license: mit
