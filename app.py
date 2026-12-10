@@ -1,5 +1,5 @@
 """Entry point for a Hugging Face Space that uses the Gradio SDK slot: it starts Headroom's demo
-(made-up data, Flask) on port 7860. No Gradio code is used.
+(made-up data, Flask) on port 7860, or on $PORT for a host like Render. No Gradio code is used.
 
 That slot builds on Python 3.10 whatever the README asks for, and Headroom is written for 3.12 and
 3.13, where `datetime.UTC` exists. The one thing 3.10 lacks that Headroom uses is that name, so it is
@@ -29,6 +29,15 @@ os.environ["HEADROOM_DEMO"] = "1"
 
 from headroom.cli import main  # noqa: E402
 
+# 7860 is a Hugging Face Space's port; Render (and most hosts) give the port in $PORT.
+PORT = os.environ.get("PORT", "7860")
+
 raise SystemExit(
-    main(["demo", "--host", "0.0.0.0", "--port", "7860", "--allow-host", "*.hf.space", "--behind-proxy", "--no-browser"])
+    main(
+        [
+            "demo", "--host", "0.0.0.0", "--port", PORT,
+            "--allow-host", "*.onrender.com", "--allow-host", "*.hf.space",
+            "--behind-proxy", "--no-browser",
+        ]
+    )
 )

@@ -1,0 +1,12 @@
+# Render Blueprint: Headroom's demo on made-up data (no AI, no keys, nothing of anyone's).
+# Create it at render.com: New > Blueprint (or New > Web Service) and pick this repository.
+services:
+  - type: web
+    name: headroom-demo
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
