@@ -1,7 +1,15 @@
 """Entry point for a Hugging Face Space that uses the Gradio SDK slot: it starts Headroom's demo
-(made-up data, Flask) on port 7860. No Gradio code is used."""
+(made-up data, Flask) on port 7860. No Gradio code is used.
+
+That slot builds on Python 3.10 whatever the README asks for, and Headroom is written for 3.12 and
+3.13, where `datetime.UTC` exists. The one thing 3.10 lacks that Headroom uses is that name, so it is
+added here before Headroom is imported. Nothing else in the code needs a newer Python."""
+import datetime
 import os
 import sys
+
+if not hasattr(datetime, "UTC"):
+    datetime.UTC = datetime.timezone.utc
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
 os.environ["HEADROOM_DEMO"] = "1"
