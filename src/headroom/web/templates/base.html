@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Headroom{% endblock %} · Headroom</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='headroom.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+{% block loader %}{% endblock %}
+{% if demo %}<div class="demo-banner" role="status"><strong>{{ demo_banner }}</strong> <span>Nothing here is yours, nothing is saved and nothing is sent anywhere. Install Headroom to see your own.</span></div>{% endif %}
+<header class="wrap site-head">
+  <a class="brand" href="{{ url_for('home_page') }}"><span class="mark" aria-hidden="true"></span><span>Headroom</span></a>
+  <nav class="site-nav" aria-label="Main">
+    {% for endpoint, address, label in pages %}
+    <a href="{{ address }}"{% if current == endpoint or (endpoint == 'home' and current == 'home_page') %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+</header>
+<main class="wrap">
+{% block main %}{% endblock %}
+</main>
+<footer class="wrap site-foot">
+  {% if demo %}<p>Every number here is made up for the demo. No real chats are read and nothing leaves this page. Headroom {{ version }}.</p>
+  {% else %}<p>Everything here comes from files on this computer. Nothing leaves it. Headroom {{ version }}.</p>{% endif %}
+  {% include "_socials.html" %}
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

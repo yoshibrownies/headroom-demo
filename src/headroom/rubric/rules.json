@@ -1,0 +1,718 @@
+{
+  "_about": "Headroom's 7-point rubric, rules version 5 (v4's points, built after the Mon 7 Dec labels, plus scoring v5's bars, Sam 8 Dec): the ONE rule file for the Python engine and the mod (PLAN.md 1.3, docs/rubric.md). Edit here, then run python3 scripts/gen_mod_rules.py. Patterns are written so Python and JavaScript read them the same way: Python compiles them with re.ASCII (JavaScript without the u flag is ASCII-only), and look-behinds have a fixed width. 'examples': Sam's labelled GOOD / ALRIGHT / BAD sentences per point (9 Dec; tests/fixtures/rubric_examples.jsonl), so a missing point can show a GOOD one; 'vague': the vague forms of the other points (Goal's are vague_goal). 'levels': what the person's level changes (Sam, 9 Dec): the number shown, when to hold, the GOOD examples and how long the tip is.",
+  "version": 6,
+  "points": [
+    "goal",
+    "where",
+    "context",
+    "done",
+    "example",
+    "constraints",
+    "plan"
+  ],
+  "labels": {
+    "goal": "Goal",
+    "where": "Where",
+    "context": "Context",
+    "done": "Finished product",
+    "example": "Example",
+    "constraints": "Constraints",
+    "plan": "Plan"
+  },
+  "hints": {
+    "goal": "what exactly should be made or changed?",
+    "where": "which file, folder or page?",
+    "context": "what happens now, and who is it for?",
+    "done": "say what \"done\" looks like",
+    "example": "add a sample, or \"like X\"",
+    "constraints": "any limits: size, tools, what not to touch?",
+    "plan": "ask for a plan or steps first"
+  },
+  "priority": [
+    "goal",
+    "where",
+    "done",
+    "context",
+    "constraints",
+    "example",
+    "plan"
+  ],
+  "end_goal": {
+    "goal": "What is the one thing this should produce?",
+    "where": "Where should the result live?",
+    "context": "What is happening now that you want changed?",
+    "done": "How will you check it worked?",
+    "example": "What should it look like?",
+    "constraints": "What must not change?",
+    "plan": "Should Claude show a plan before building?"
+  },
+  "limits": {
+    "complex_words": 25,
+    "short_rejection_words": 8,
+    "hold_below": 3,
+    "quiet_from": 5
+  },
+  "levels": {
+    "_about": "The person's level (Sam, 9 Dec; docs/rubric.md 'User level'), from the first-run tour's question and saved in profile.json: 1 just starting, 2 getting there, 3 comfortable, 4 expert. score_factor: the number shown is min(10, score x score_factor) to one decimal, rounding half up (score: the prompt's score with memory's bars); 0 stays 0, and the log keeps the prompt's own score10 so users stay comparable. hold_below: a complex task meeting fewer points than this is held (in place of limits.hold_below), so beginners are held less; the tip still shows below limits.quiet_from. examples: a missing point's row shows one of Sam's GOOD examples. short_tip: the tip and the panel's add line name the missing points without the hint in parentheses. No answer (no profile, or no level in it) is exactly as before: factor 1.0, limits.hold_below, examples shown, full tips. PLAN.md 1.3 needs Yoshi's edit for this.",
+    "1": {
+      "score_factor": 1.1,
+      "hold_below": 2,
+      "examples": true,
+      "short_tip": false
+    },
+    "2": {
+      "score_factor": 1.05,
+      "hold_below": 2,
+      "examples": true,
+      "short_tip": false
+    },
+    "3": {
+      "score_factor": 1.0,
+      "hold_below": 3,
+      "examples": true,
+      "short_tip": false
+    },
+    "4": {
+      "score_factor": 0.95,
+      "hold_below": 3,
+      "examples": false,
+      "short_tip": true
+    }
+  },
+  "patterns": {
+    "build_verbs": {
+      "source": "\\b(build|make|create|add|implement|write|fix|refactor|migrate|redesign|convert|rewrite|integrate|set up|develop|improve(?=\\s+(?:(?:the|my|our|its|their|this|your)\\s+)?(?:[\\w'-]+\\s+){0,2}?(?:performance|speed|load(?:ing)? times?|latency|accessibility|seo|security|readability|reliability|test coverage|coverage|error handling|error messages|uptime|memory usage|battery life|bundle size|startup time|response times?|throughput|conversion rate)\\b))\\b",
+      "flags": "i",
+      "why": "A request to build or change something: makes a task complex and can meet Goal. Sam's labelled examples (9 Dec) add 'develop', and 'improve' with a measurable quality after it ('improve my application's performance'); 'improve things' stays vague."
+    },
+    "not_build": {
+      "source": "\\bmake (sure|certain)\\b",
+      "flags": "gi",
+      "why": "'make sure' and 'make certain' ask for a check, not something to be built."
+    },
+    "vague_verbs": {
+      "source": "\\b(improve(?!\\s+(?:(?:the|my|our|its|their|this|your)\\s+)?(?:[\\w'-]+\\s+){0,2}?(?:performance|speed|load(?:ing)? times?|latency|accessibility|seo|security|readability|reliability|test coverage|coverage|error handling|error messages|uptime|memory usage|battery life|bundle size|startup time|response times?|throughput|conversion rate)\\b)|work on|polish|clean up|tidy up|enhance|optimi[sz]e|spruce up)\\b",
+      "flags": "i",
+      "why": "Requests with no clear object: 'improve how things look', 'work on the project'. 'improve' with a measurable quality after it ('improve the page's load time') is a build verb, not a vague one (9 Dec)."
+    },
+    "other_verbs": {
+      "source": "(?<!\\bthe )(?<!\\ba )(?<!\\ban )(?<!\\btried to )\\b(rename|remove|identify|resolve|recommend|delete|update|change|move|run|test|deploy|install|export|import|show|list|find|check|replace|clean|format|document|explain|summari[sz]e|draft|design|generate|upgrade|merge|split|sort|filter|parse|validate|debug|analy[sz]e|research|teach|tell|put|give|compare|review|translate|plan|organi[sz]e|calculate|send|support|enable|persist|swap|wire|hook(?: \\w+)? up|turn(?=(?:\\s+[\\w-]+){1,3}\\s+into\\b)|get(?=(?:\\s+[\\w-]+){1,3}\\s+(?:working|to work)\\b)|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bdoesn't )(?:needs?|wants?|would like)(?=\\s*:|\\s+(?:an?|some)\\s+(?!(?:minute|min|sec|second|moment|hour|day|week|break|rest|coffee|tea|sleep|hand|nap|drink|beer|snack|walk|while|bit|hug|holiday|vacation|lunch|dinner|breakfast)s?\\b)\\w)|let (?:users|people|admins|customers|visitors))\\b|\\b(?:users?|people|admins|customers|visitors) should be able to\\b",
+      "flags": "i",
+      "why": "Other request verbs that can meet Goal (never complex on their own). Rules v4 adds everyday requests: send, support, enable, persist, swap, wire, hook up, turn X into, get X working, 'need / want / would like' + a, an or some (not 'that', 'it' or 'to understand'), 'let users', 'users should be able to'. A verb after 'the', 'a' or 'an' is a noun ('the update button', 'the test suite'), and after 'tried to' it tells a story: neither counts. Sam's labelled examples (9 Dec) add 'identify', 'resolve' and 'recommend'."
+    },
+    "path": {
+      "source": "(?:(?<![\\w.\\/~-])|(?<=:\\/\\/)|(?<=[^\\x00-\\x7f]\\/))(?:(?:localhost(?::\\d{1,5})?|(?<=:\\/\\/)\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?|(?<=:\\/\\/)(?:[\\w-]+|\\[[\\da-f:.]+\\])(?::\\d{1,5})?|(?:\\d{1,3}(?:\\.\\d{1,3}){3}|[\\w-]+(?:\\.[\\w-]+)*\\.[a-z][\\w-]*)(?::\\d{1,5}))\\/(?:(?:\\.?[\\w-]+(?:\\.[\\w-]+)*|\\.{1,2}|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))\\/)*(?:(?:[.+]?[\\w-]+|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))(?:\\.[\\w-]+)*)?|~\\/(?:(?:\\.?[\\w-]+(?:\\.[\\w-]+)*|\\.{1,2}|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))\\/)*(?:(?:[.+]?[\\w-]+|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))(?:\\.[\\w-]+)*)?|\\/(?:(?:\\.?[\\w-]+(?:\\.[\\w-]+)*|\\.{1,2}|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))\\/)+(?:(?:[.+]?[\\w-]+|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))(?:\\.[\\w-]+)*)?|(?=(?:\\.{1,2}\\/|(?:(?:\\.?[\\w-]+(?:\\.[\\w-]+)*|\\.{1,2}|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))\\/)*(?=[\\w.-]*[a-z])(?:\\.[\\w-]+(?:\\.[\\w-]+)*|[\\w-]+(?:\\.[\\w-]+)+)\\/|(?:(?:\\.?[\\w-]+(?:\\.[\\w-]+)*|\\.{1,2}|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))\\/)*[\\w.-]{2,}\\/(?![\\w-]|\\.[\\w-])|(?:(?:\\.?[\\w-]+(?:\\.[\\w-]+)*|\\.{1,2}|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))\\/)*(?:src|lib|bin|pkg|packages|components|scripts|utils|node_modules)\\/))(?:(?:\\.?[\\w-]+(?:\\.[\\w-]+)*|\\.{1,2}|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))\\/)+(?:(?:[.+]?[\\w-]+|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))(?:\\.[\\w-]+)*)?|(?:(?:\\.?[\\w-]+(?:\\.[\\w-]+)*|\\.{1,2}|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))\\/)*(?:[.+]?[\\w-]+|\\[{1,2}(?:\\.{3})?[\\w-]+\\]{1,2}|\\([\\w-]+\\))(?:\\.[\\w-]+)*\\.(?:py|ipynb|js|mjs|cjs|jsx|ts|tsx|vue|svelte|astro|rb|go|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|lua|dart|sh|bash|zsh|ps1|bat|sql|prisma|graphql|proto|tf|html?|css|scss|sass|less|svg|json|jsonl|ya?ml|toml|ini|cfg|conf|env|xml|csv|tsv|db|sqlite|lock|log|txt|mdx?|pdf|docx?|xlsx?|pptx?|rtf|png|jpe?g|gif|webp|ico|mp3|mp4|wav|mov|zip|gz|tar|ttf|woff2?|com|org|io|dev|ai)(?![\\w-]))",
+      "flags": "gi",
+      "why": "A file, folder or path: 'src/app.ts', 'README.md', 'site/'. Where, and 2+ makes a task complex. Words joined by a slash count only when they look like a path: a known file extension at the end, a start of ./ ../ ~/ or / (then 2+ names, so not '/clear'), a slash at the end ('site/'; not 'w/'), a folder name with a dot and a letter ('example.com/', '.github/'; not '4.3/10'), or a folder named src, lib, bin, pkg, packages, components, scripts, utils or node_modules before the last name ('src/components', 'frontend/src/app'). A dev server or web address with a slash after it counts from the host: 'localhost:3000/dashboard', 'localhost/admin', 'http://127.0.0.1:8000/docs', 'example.com:8080/x' (an IP needs a port or http:// before it, a dotted host needs a port; not bare 'localhost:3000', not '10:30/11:30' or '10.0.0.0/8'). So 'and/or', 'input/output', 'client/server', '24/7', 'first_name/last_name' and 'small/medium/large' are not paths. A file name needs a known extension, so 'e.g', 'U.S' and 'done.Then' are not files. The last name may start with + ('src/routes/+page.svelte') and a folder may be [id], [...slug] or (group) ('app/[id]/page.tsx'), so a framework route file is one path. After a folder whose name has a non-ASCII letter ('café/app.ts'), the file name still counts ('app.ts'). After http:// a one-word host or an IPv6 host counts too ('http://api:8080/health', 'http://[::1]:5173/x'). A full stop ending the sentence is not part of the path (docs/rubric.md)."
+    },
+    "named_place": {
+      "source": "\\b(?:the|my|our)\\s+(?:(?:[\\w-]+\\s+){1,2}(page|screen|component|table|form|section|tab|view|modal|endpoint|button|menu|panel|sidebar|header|footer|navbar|function|class|module|file|folder|script|workflow|pipeline|frontend|backend|service|controller|package|directory|repo|server|route|spreadsheet|sheet|workbook|notebook|dataset|database|document|app|application|codebase|project|website)\\b|(?!(?:file|function|component|class|script|module|folder|directory|package|service|controller|server|repo|spreadsheet|sheet|workbook|notebook|dataset|database|document|app|application|codebase|project|website)\\b)(page|screen|component|table|form|section|tab|view|modal|endpoint|button|menu|panel|sidebar|header|footer|navbar|function|class|module|file|folder|script|workflow|pipeline|frontend|backend|service|controller|package|directory|repo|server|route|spreadsheet|sheet|workbook|notebook|dataset|database|document|app|application|codebase|project|website)\\b)|\\bon (?:the )?/[\\w-]+(?:/[\\w-]+)*|\\b(?:in|under|inside) (?:the )?[\\w-]+/[\\w-]+(?:/[\\w-]+)*(?![\\w/-]|\\.\\w)|(?:^|(?<=[\\n.!?;]))\\s*(?:where|location)\\s*:",
+      "flags": "i",
+      "why": "A named place in the project: 'the settings page', 'the login form', 'my login controller', 'the api package', 'the frontend'. Where. A bare 'the file', 'the function' or 'the component' with no name before it does not count. Rules v4 adds frontend, backend, service, controller, package, directory, repo, server and route, 'my' and 'our', a route path after 'on the' ('on the /settings route'), a folder path after 'in' or 'under' ('under app/settings'), and the labels 'Where:' and 'Location:' (at the start, after a line break or after a full stop). Sam's labelled examples (9 Dec) add a spreadsheet, sheet, workbook, notebook, dataset, database, document, app, application, codebase, project or website with a name or a word before it ('the attached spreadsheet', 'the React application'); bare 'the app' or 'my project' still names no place."
+    },
+    "named_tool": {
+      "source": "\\b(?:in|on|with|to) (Google (?:Slides|Docs|Sheets|Drive)|Mailchimp|Notion|Excel|Figma|Canva|PowerPoint|Keynote|Airtable|Shopify|WordPress|Slack|Jira|Linear|GitHub)\\b",
+      "flags": "i",
+      "why": "A named tool the result lives in: 'in Google Slides', 'in Mailchimp'. Where."
+    },
+    "symptom": {
+      "source": "\\b(stopped|crash(?:es|ed)?|fails?|failing|broken|error|exception|bug|instead of|doesn'?t|does not|can'?t|cannot|won'?t|logged out|times? out|slow|wrong|missing)\\b",
+      "flags": "i",
+      "why": "A symptom anchors an otherwise vague goal ('fix it, it crashes')."
+    },
+    "sentence": {
+      "source": "[^.!?\\n]+",
+      "flags": "g",
+      "why": "A sentence: the text between full stops, question or exclamation marks and line breaks. A vague phrase cancels Goal only in its own sentence (rules v4), so 'add dark mode. Make it work' still meets Goal."
+    },
+    "context": {
+      "source": "\\b(since\\s+\\w+|after\\s+(?:yesterday|last|the|this|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|right now(?=,?\\s+\\w)|currently|at the moment|today it|we use|we'?re(?! going to\\b)|we are(?! going to\\b)|we (?:already |still )?have(?! to\\b)|we had|it'?s for|is for(?! sure\\b)|stopped \\w+ing|users? (?:get|gets|see|sees|can'?t|don'?t)|(?:people|users|customers|clients) keep|(?:has|have|had)\\s+(?:no|duplicate|two|several|many)\\b|no \\w+ yet|grew|instead of|about to|needs? (?:it\\b|to (?!be\\b))|replaces|now \\w+s\\b|error|exception|trace|for (?:my|our) [\\w-]+ (?:birthday|party|class|team|meeting|students|customers|users|boss|client|wedding|quiz|exam|trip|talk|presentation)|for \\w+'s (?:meeting|review|demo|class|deadline)|my name is|we need (?:this|it)\\b|i have an? \\w+ on|i know \\w+|it'?s our|read by|for context\\b|i'?m using|i am using|the (?:app|site|project|product|tool|codebase|repo|website) is an?\\b|(?<!get )started\\b|previously|tried\\b|used to\\b|(?:has|have) been (?:complaining|asking|reporting|seeing|getting)\\b|works (?:fine |well )?(?:on|in) [\\w.-]+ but not\\b|step \\d+[^.;\\n]{0,40}\\bis done\\b|so far\\b|\\w+(?:error|exception)\\b|the last (?:commit|deploy|release|change|pr|update|version)\\b|we (?:just |already )?(?:built|added|made|moved|switched|changed|removed|wrote|migrated|launched|shipped)\\b|(?:our|my) (?:users|customers|clients|students|visitors|team) (?:are|is)\\b|(?:is|are|was|were) (?:designed|intended|meant|built|made|aimed|developed|written) (?:to|for|at|with|using|on|in)\\b|(?:focuses|focused|centers|centres) on\\b|(?:has|have|had) (?:some|a few|several|many|known|serious|major|minor|recurring|intermittent|ongoing) (?:[\\w-]+ )?(?:issues|problems|bugs|errors|limitations|gaps)\\b|attempted\\b|(?:remains?|is still|are still) (?:slow|broken|failing|buggy|flaky|crashing|unresolved|an issue|a problem)\\b|the current (?:implementation|version|setup|system|code|design|approach|solution|process|layout|build|flow|model|schema) (?:is|are|uses?|has|does|works|struggles|stores?|loads?|runs?|takes|returns?|relies|breaks|fails)\\b|struggles? with\\b|(?:has|have) (?:already )?been (?:implemented|built|set up|added|done|deployed|migrated|written|configured|installed|created)\\b)|(?:^|(?<=[\\n.!?;]))\\s*(?:context|background)\\s*:",
+      "flags": "i",
+      "why": "Background: what happens now, since when, who it is for. Context. Rules v4 adds: the labels 'Context:' and 'Background:' (at the start, after a line break or after a full stop) and 'for context'; 'I'm using X', 'the app is a'; the past ('started', 'previously', 'tried', 'used to', 'we built / moved / added'); 'users have been complaining', 'customers keep'; 'works on X but not Y'; progress ('step 5 ... is done', 'so far', 'the last commit'); error class names ('TypeError'); 'our users are'. Narrowed: 'needs to be' (an instruction), 'right now' with nothing after it ('do it right now'), 'we have to', 'we're going to', 'is for sure'. Sam's labelled examples (9 Dec) add what the project is and who it is for ('is designed to', 'is intended for', 'is built using', 'focuses on'), what is wrong now ('has some performance issues', 'remains slow', 'struggles with', 'the current implementation') and what was done ('attempted', 'has already been implemented')."
+    },
+    "done": {
+      "source": "\\b(done when|finished when|check it by|verify (?:it )?by|expected:|expect(?:ed)? (?:it|that|the)|should (?!be (?:in|on|at)\\b)(?!(?:i|we|you|it|they|he|she|probably|maybe|perhaps|already)\\b)(?!have (?:been|said|done|known|told|seen|gone|made|had|got|thought|asked|\\w+ed)\\b)(?:not |still |also |now |always )?\\w+\\b(?! but\\b)|must (?:pass|return|stay|still)|tests?\\b[^.\\n]{0,30}?\\bpass(?:es|ing)?\\b|so that \\w+ can|response shape|returns? (?:a|an|the|\\{|tokens)|output \\S+ with|acceptance|(?:under|within|at most|below|less than) \\d+\\s*(?:px|ms|mb|kb|%|words|rows|seconds|minutes|hours)\\b|each in its own|one \\w+ per \\w+|put it in an?|looks? (?:good|right|correct) (?:at|on|in) [\\w.-]+|\\d+ (?:slides|pages|questions|bullets|sentences|paragraphs|items|sections|lines)|output an?\\b|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bno )(?<!\\bnot )(?<!\\bno need to )(?<!\\bwithout )(?<!\\bnever )test (?:it|this|that) by\\b|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bno )(?<!\\bnot )(?<!\\bno need to )(?<!\\bwithout )(?<!\\bnever )confirm (?:that )?(?:(?:it|this|that) works )?by\\b|i'?ll know (?:it|this|that) (?:works|worked|is done) when\\b|success means\\b|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bno )(?<!\\bnot )(?<!\\bno need to )(?<!\\bwithout )(?<!\\bnever )add (?:a |an |some |more )?(?:regression |unit |failing |e2e |new |integration )?tests?\\b|(?:needs? to|has to|have to) pass\\b|until (?:it|they|everything|all tests)(?: is| are|'s|'re) (?:green|passing)\\b|the goal is (?:that|to|for)\\b|(?:is|are|will be|it'?s) (?:complete|done|finished|ready) (?:when|once|if)\\b|(?:make sure|ensure|verify|check) (?:that )?(?:the|all|each|every|our|my) [\\w-]+(?: [\\w-]+)? (?:works?|passes|pass|loads?|renders?|runs?|returns?|matches|match|compiles|builds|shows?|displays?|follows?|meets?|handles?|stays?|remains?|contains?|includes?)\\b|(?:give me|deliver|return|produce|send me|hand me|write up)\\s+(?:[\\w-]+\\s+){0,3}?(?:as\\s+)?(?:a|an)\\s+(?:[\\w-]+\\s+){0,2}?(?:report|summary|table|list|chart|pdf|csv|spreadsheet|document|doc|slide deck|deck|presentation|memo|brief|outline|checklist|one-pager)\\b|(?:similar to|consistent with|identical to|matches|follows?) (?:the|our|this|that) (?:provided |attached |given )?(?:reference|mockup|design|spec|figma|wireframe|screenshot|style guide)\\b)|(?:^|(?<=[\\n.!?;]))\\s*(?:done|definition of done|expected result|success)\\s*:",
+      "flags": "i",
+      "why": "What done looks like and how to check it. Finished product. 'done when', 'should' + a verb (not 'should be in/on/at', a place), 'test it by', 'confirm it works by', 'I'll know it works when', 'success means', 'add a test', 'tests ... pass', 'run it until it is green', 'the goal is that', and the labels 'Done:', 'Definition of done:', 'Expected result:', 'Success:' at the start, after a line break or after a full stop. A size with a unit counts only after 'under', 'within', 'at most', 'below' or 'less than' ('under 200ms'; not 'a 12px font' or 'about 30 minutes of work') (rules v4). Sam's labelled examples (9 Dec): 'is complete when', 'make sure / ensure the X works' (not 'make sure it works'), a deliverable ('give me a report', 'deliver the research as a structured report'), and matching a reference ('similar to the reference'). 'Make it look good' no longer counts (a subjective finish is no finished product, Sam 9 Dec); 'looks right at 375px' still does."
+    },
+    "example": {
+      "source": "(?<!would )(?<!'d )(?<!i'd )(?<!feel )(?<!feels )(?<!\\bi )(?<!\\bwe )(?<!\\byou )(?<!\\bthey )(?<!\\bit looks )(?<!\\bseems )(?<!\\bsounds )\\blike\\b(?! to\\b)(?!\\s+\\d)(?! i (?:said|mentioned|say)\\b)|\\bfor example\\b|\\be\\.g\\.|\\bsuch as\\b|\\bsample\\b|\\bpasted below\\b|\\bbelow\\)|\\b(?:the|this|that|these)\\s+(?:attached|provided|linked|given|following|sample|reference)\\s+(?:[\\w-]+\\s+)?(?:examples?|samples?|images?|screenshots?|mockups?|files?|documents?|docs?|designs?|pages?|sites?|websites?|templates?|outputs?|data)\\b|\\battached\\b|\\b(?:as|for)\\s+(?:an?\\s+)?(?:[\\w-]+\\s+)?(?:reference|template|inspiration|blueprint|starting point)\\b|\\bthe same way\\b|\\bsimilar to\\b|\\bmatch the (?:layout|style|look|format) of\\b|\\bin the style of\\b|\\bshape:\\s*\\{|\\bfull trace\\b|(?<!\\bskip the )(?<!\\bskip )(?<!\\bno )(?<!\\badd )\\bexamples?\\b|\\bsee\\b[^\\n]{1,60}?\\bfor (?:reference|inspiration|(?:the|an?) (?:layout|style|look|pattern|example|model|design))\\b|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bno )(?<!\\bnot )(?<!\\bno need to )(?<!\\bwithout )(?<!\\bnever )\\bfollow the (?:pattern|style|structure|layout|approach|conventions?|design|format(?:ting)?|tone|look|voice) (?:in|of|from|used in)\\b|(?<!\\bnot the )(?<!\\bnot )\\bsame (?:(?:layout|look|style|design|format|structure|pattern|behaviou?r) )?as\\b|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bno )(?<!\\bnot )(?<!\\bno need to )(?<!\\bwithout )(?<!\\bnever )\\bcopy the (?:style|look|layout|design|structure|pattern) of\\b|\\bdoes (?:this|that|it) well\\b|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bno )(?<!\\bnot )(?<!\\bno need to )(?<!\\bwithout )(?<!\\bnever )(?:\\bmirror\\b|\\bmodel (?:it|this|that) (?:on|after)\\b|\\bbase (?:it|this|that) on\\b)|\\bthe way (?:the |our |my )?[\\w-]+(?: [\\w-]+){0,3} (?:does|did|handles|works|looks)\\b|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bno )(?<!\\bnot )(?<!\\bno need to )(?<!\\bwithout )(?<!\\bnever )(?:\\bmock-?ups?\\b|\\bscreenshots?\\b|\\bwireframes?\\b)|:\\s*\\{\\s*\\\"|(?:^|(?<=[\\n.!?;]))\\s*(?:reference|example|input)\\s*:",
+      "flags": "i",
+      "why": "A sample or reference: 'like X', 'for example'. Not 'I'd like', 'I like', 'it looks like', 'seems like', 'like 5 users' or 'like I said'. Rules v4 adds: 'see X for reference', 'follow the pattern in', 'same (layout|look|style) as', 'copy the style of', 'mirror', 'model it on', 'base it on', 'the way X does it', a mockup, screenshot or wireframe, a pasted JSON object, and the labels 'Reference:', 'Example:' and 'Input:' (at the start, after a line break or after a full stop). 'skip the example', 'no examples' and 'add examples' do not count. Example. Sam's labelled examples (9 Dec) add 'as a reference / template / inspiration', 'the attached / provided example' as one match, and 'follow the formatting of'. A vague 'like' does not count (rules.json vague: 'like Apple.', 'like something I've seen')."
+    },
+    "constraints": {
+      "source": "\\b(don'?t(?!(?:(?<=\\bi don't)|(?<=\\bi dont)) (?:know|understand|get)\\b)|do not|no new|without|(?<!\\bit )(?<!\\bthis )(?<!\\bthat )only(?! happens?\\b| one\\b)|keep(?! going)(?! \\w+ing\\b)|(?<!\\bthere )must(?! be an? )|(?<!\\bit )never|under \\d+|at most|at least|no \\w+ dependenc\\w+|no frameworks?|use the existing|use (?:pandas|pytest|tailwind|plain|vanilla|the same|only)|leave (?:the |my |our |this |that )?(?:[\\w-]+ ){0,3}?[\\w-]+ (?:alone|as is|untouched)|mobile-first|read-only|using|leave out|rather than|avoid|no external|no breaking|stick to|prefer|should(?: not|n'?t)|limit (?:it|this|that|the changes?|changes|yourself) to|can'?t use|cannot use|(?:has|have|needs?) to stay|compatible with|stays? (?:accessible|compatible|backwards?|the same|under|below|within|fast|small)|wcag|(?:maintain|preserve) (?:compatibility|backward|the existing|our existing|existing|the current|current)|prioriti[sz]e [\\w-]+(?: [\\w-]+)? over|(?:mainly|mostly|primarily|preferably|exclusively) use|(?:performance|accessibility|security|privacy|compatibility|load time|bundle size|seo|memory usage) (?:is|are|stays?|remains?) (?:considered|kept in mind|a priority|prioriti[sz]ed|maintained|preserved|respected))\\b|(?:^|(?<=[\\n.!?;:,])|(?<=[\\n.!?;:,]\\s)|(?<=\\bplease )|(?<=\\band )|(?<=\\bjust )|(?<=\\bonly ))use (?!(?:it|this|that|them|the|a|an|my|our|your|less|more|case|cases|any|some|of|something|anything|everything|whatever|stuff)\\b)[a-z][\\w.+#-]*(?:,? not [\\w.+#-]+)?|(?:^|(?<=[\\n.!?;]))\\s*(?:constraints|rules|limits)\\s*:",
+      "flags": "i",
+      "why": "Limits: 'don't', 'only', 'no new dependencies'. Constraints. Rules v4 adds 'avoid', 'no external', 'no breaking', 'stick to', 'leave X alone', 'prefer', 'should not', 'limit it to', 'can't use', 'has to stay', 'compatible with', 'stays accessible', 'use' + a named tool at the start of a sentence or clause ('Use TypeScript', 'use React Hook Form, not Formik'; not 'use it', 'use the', 'use a'), and the labels 'Constraints:', 'Rules:', 'Limits:'. A bug told as a story does not count: 'it only happens', 'only one user', 'there must be a bug', 'it must be a', 'it never loads', 'I don't know / understand / get', 'I keep getting'. Sam's labelled examples (9 Dec) add 'maintain compatibility', 'preserve the existing', 'prioritize X over Y', 'mainly use', and a quality that 'is considered' or 'a priority'. 'Use something similar' is no limit; vague limits ('don't make mistakes', 'keep it simple') do not count (rules.json vague)."
+    },
+    "plan": {
+      "source": "\\b(first\\b(?! name| time| page| row| line| item)(?=,?\\s+(?!(?:the|a|an|it|this|that|we|i|you|they|he|she|my|our|their)\\b)\\w)[^.]{0,300}(?:\\.\\s*)?\\bthen\\b|outline first|plan first|draft first|list the files|wait for my \\w+|one at a time|(?<!should )(?<!would )(?<!could )(?<!will )(?<!must )(?<!can )(?<!it )(?<!that )(?<!which )(?:show|give)\\s+me\\s+(?:(?:a|an|the|your)\\s+)?(?:(?:short|quick|brief|rough|simple|high-level|high level|step-by-step|detailed|clear|full|overall|\\d+-step)\\s+)?(?:steps|plan|diff|outline|approach)(?=\\s*(?:$|[^\\w\\s]|(?:first|before|then|so|to|that|you|of|for|in|with|please|here|now|once|until|while|on|how|when|if|i|we|and (?:wait|then|stop|ask|check|let|the|which|what|how|flag|i|we|don'?t|do not)|or (?:the|a|an))\\b))|(?<!should )(?<!would )(?<!could )(?<!will )(?<!must )(?<!can )(?<!it )(?<!that )(?<!which )walk\\s+me\\s+through\\s+(?:(?:a|an|the|your)\\s+)?(?:(?:short|quick|brief|rough|simple|high-level|high level|step-by-step|detailed|clear|full|overall|\\d+-step)\\s+)?(?:steps|plan|approach)(?=\\s*(?:$|[^\\w\\s]|(?:first|before|then|so|to|that|you|of|for|in|with|please|here|now|once|until|while|on|how|when|if|i|we|and (?:wait|then|stop|ask|check|let|the|which|what|how|flag|i|we|don'?t|do not)|or (?:the|a|an))\\b))|step[ -]by[ -]step(?=\\s*(?:$|[^\\w\\s]|(?:plan|approach|outline)\\b))|before (?:you (?:start|begin|write|change|code|touch|edit|implement|do|make|build|commit|run|proceed|continue|modify|refactor|apply|dive|go)|writing|changing|touching|coding|implementing|starting|making|proceeding|continuing|moving on|finishing|committing|merging|deploying|shipping)|start by \\w+ing|(?<!can )(?<!could )(?<!will )(?<!to )propose|in this order|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bno )(?<!\\bnot )(?<!\\bno need to )(?<!\\bwithout )(?<!\\bnever )(?:let'?s plan|plan (?:it|this|that|things|the \\w+) out|(?<!\\bdon't use )(?<!\\bdo not use )plan mode)|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bno )(?<!\\bnot )(?<!\\bno need to )(?<!\\bwithout )(?<!\\bnever )(?:write|draft|make|want|need|prepare|come up with|create) (?:me )?(?:a|an|the|your)\\s+(?:(?:short|quick|brief|rough|simple|high-level|high level|step-by-step|detailed|clear|full|overall|\\d+-step)\\s+)?plan(?=\\s*(?:$|[^\\w\\s]|(?:first|before|then|so|to|that|you|of|for|in|with|please|here|now|once|until|while|on|how|when|if|i|we|and (?:wait|then|stop|ask|check|let|the|which|what|how|flag|i|we|don'?t|do not|test|verify|review|validate|share|show|run)|or (?:the|a|an))\\b))|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bno )(?<!\\bnot )(?<!\\bno need to )(?<!\\bwithout )(?<!\\bnever )outline (?:the|your|an?) (?:approach|steps|plan|changes)|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bno )(?<!\\bnot )(?<!\\bno need to )(?<!\\bwithout )(?<!\\bnever )break (?:it|this|that|the [\\w-]+) (?:down )?into (?:[\\w-]+ ){0,2}(?:steps|tasks|phases|parts|chunks|stages|pieces|commits)|(?<!\\bdon't )(?<!\\bdont )(?<!\\bdo not )(?<!\\bno )(?<!\\bnot )(?<!\\bno need to )(?<!\\bwithout )(?<!\\bnever )check (?:in )?with me (?:after|before) (?:each|every)|phase\\s*1\\b[^\\n]{0,300}?\\bphase\\s*2|(?:review|read|analy[sz]e|look (?:at|through)|investigate|explore|study|inspect|audit|go through)\\b[^.!?\\n]{0,60}?\\band (?:then )?(?:summari[sz]e|report|list|outline|propose|recommend)|(?:explain|report|flag|tell me about|list|surface) (?:any |the )?(?:[\\w-]+ )?(?:problems|issues|blockers|errors|risks|conflicts) (?:that )?you (?:encounter|find|hit|see|notice|run into)|if you (?:encounter|find|hit|run into|get stuck|notice))\\b|(?:^|(?<=[\\n.!?;]))\\s*(?:(?:plan|steps)\\s*:|(?:begin|start) with\\b[^.]{0,200}?\\b(?:after that|then|next)\\b)|(?:^|(?<=[\\n.!?;:]))[ \\t]*[-*][ \\t]+(?:read|find|fix|add|write|update|check|run|test|create|remove|rename|move|build|make|refactor|implement|change|replace|connect|wire|deploy|review|list|show|explain|reproduce|verify|confirm|ask|wait|commit|push|open|delete|install|migrate|set up|look|investigate|figure out|then|first|next|finally)\\b[^\\n]*\\n[ \\t]*[-*][ \\t]+(?:read|find|fix|add|write|update|check|run|test|create|remove|rename|move|build|make|refactor|implement|change|replace|connect|wire|deploy|review|list|show|explain|reproduce|verify|confirm|ask|wait|commit|push|open|delete|install|migrate|set up|look|investigate|figure out|then|first|next|finally)\\b|\\bstep\\s*1\\s*[:)]|(?:^|\\s)1[.)]\\s.*\\s2[.)]\\s",
+      "flags": "is",
+      "why": "An order or a plan step. Plan. 'first ... then', also across one full stop ('First, read the code. Then add the page'), but not a story: 'first' followed by the, a, it, we and the like ('First the page loads, then it goes blank'). Asking for a plan: 'outline first', 'let's plan', 'write a plan', 'plan it out', 'outline the approach', 'break it into steps', 'check with me after each', 'plan mode', 'propose' (not 'users can propose'), 'start by ...ing' (not 'start by default'), 'before you start' (not 'before you log in'), 'step by step' only before punctuation, the end or plan/approach/outline (not 'a step by step wizard'). 'Show/give me' or 'walk me through' a plan counts only when the person asks Claude (not 'the page should show me the plans') and the plan is not a thing: the word after it is punctuation, the end, or a linking word such as 'first', 'before', 'for' or 'you'd' (not 'the plan limits'). Steps: 'Step 1:', 'phase 1 ... phase 2', 'begin with X, after that Y', numbered steps '1. ... 2.', two or more dash or star bullets that start with a verb, and the section labels 'Plan:' and 'Steps:' at the start, after a line break or after a full stop (rules v4). Sam's labelled examples (9 Dec) add 'before proceeding / finishing', 'break the implementation into stages', 'create a plan and test', a review step and then a report ('review the data and summarize the findings'), and what to do on the way ('if you encounter X', 'explain any problems you encounter')."
+    },
+    "rejection": {
+      "source": "^(no+|nope|nah|wrong|bad|ugh|try again|redo( it| this| that)?|do it again|do (it|this|that) over|start over|not like that|not (right|good|it)|not what i (wanted|meant|asked for)|(that'?s|that is|this is|it'?s|still) (not (right|it|good|what i (wanted|meant|asked for))|wrong|bad|broken)|i (don'?t|do not) like (it|this|that)|i hate (it|this|that))\\b",
+      "flags": "i",
+      "why": "A reply that rejects Claude's work. Placeholder list until the mod matches labelled examples (Sam, 2 Dec)."
+    },
+    "plain_no": {
+      "source": "^(no+|nope|nah)\\b",
+      "flags": "i",
+      "why": "A plain 'no' answers Claude's question; it is not a rejection."
+    },
+    "leading_no": {
+      "source": "^(no+|nope|nah)[\\s,.!]+",
+      "flags": "i",
+      "why": "Removed before checking 'no, not like that' for a rejection."
+    },
+    "question_start": {
+      "source": "^(what|where|why|how|when|which|who|whose|is|are|was|were|does|do|did|has|have|can|could|should|would|will)\\b",
+      "flags": "i",
+      "why": "A question, not a task: bypassed."
+    },
+    "polite_request": {
+      "source": "^(can|could|would|will) (you|we)\\b",
+      "flags": "i",
+      "why": "'Can you build ...' is a request, not a question."
+    },
+    "ends_with_question": {
+      "source": "\\?\\s*$",
+      "flags": "",
+      "why": "Claude's last message asks the user something."
+    }
+  },
+  "vague_goal": [
+    {
+      "source": "\\b(fix|change|improve|update|finish|handle|sort out)\\s+(it|this|that|things|stuff|everything)\\b",
+      "flags": "i"
+    },
+    {
+      "source": "\\b(make|get)\\s+(?:the\\s+|my\\s+|our\\s+)?(app|code|site|website|project|it|this|things|product)\\s+(?:\\w+\\s+)?(better|nicer|good|great|work|working|faster|cleaner)\\b",
+      "flags": "i"
+    },
+    {
+      "source": "\\b(some|a few|several)\\s+(improvements|changes|tweaks|fixes|updates)\\b",
+      "flags": "i"
+    },
+    {
+      "source": "\\bwork on\\s+(?:the\\s+|my\\s+|our\\s+)?(project|app|code|site|it|this)\\b",
+      "flags": "i"
+    },
+    {
+      "source": "\\bimprove\\s+(how|the way)\\b",
+      "flags": "i"
+    }
+  ],
+  "vague": {
+    "goal": [
+      {
+        "source": "\\b(?:make|build|create|do|write|design)\\s+(?:me\\s+)?(?:something|anything|stuff)\\s+(?:cool|nice|good|great|awesome|useful|interesting|fun|amazing|special|neat|better|impressive)\\b",
+        "flags": "i",
+        "why": "'I want to make something cool': no object (Sam, 9 Dec)."
+      },
+      {
+        "source": "\\b(?:make|get)\\s+(?:(?:the|my|our|this|your)\\s+)?(?:application|program|page|ui|design|layout|dashboard|tool|system|game|everything|stuff)(?:'s\\s+[\\w-]+)?\\s+(?:\\w+\\s+)?(?:better|nicer|good|great|perfect|professional|modern|pretty|beautiful|awesome|amazing|cool|nice)\\b|\\bmake\\s+(?:it|this|that|them)\\s+(?:look\\s+|feel\\s+)?(?:better|nicer|good|great|perfect|professional|modern|pretty|beautiful|awesome|amazing|cool|nice|clean|cleaner)\\b",
+        "flags": "i",
+        "why": "'Make my application better', 'Make it look good', 'Make it look professional': a feeling, not a change (Sam, 9 Dec)."
+      },
+      {
+        "source": "\\bmake\\s+(?:it|this|that|them)\\s+(?:look\\s+|feel\\s+)?like\\s+(?:(?:Apple|Google|Microsoft|Amazon|Meta|Facebook|Netflix|Tesla|Nike|Samsung|Disney)(?:'s)?\\s*(?=[.!?\\n]|$)|(?:something|anything|whatever|stuff)\\b)",
+        "flags": "i",
+        "why": "'Make it like Apple.', 'make it look like something I've seen before': no part of it named (Sam, 9 Dec)."
+      },
+      {
+        "source": "\\b(?:make|commit)\\s+(?:any\\s+|no\\s+)?mistakes\\b|\\b(?:change|do|add|touch|edit)\\s+too\\s+(?:much|many)\\b|\\b(?:give|get|make|write)\\s+(?:me\\s+|us\\s+)?(?:the\\s+)?best\\s+possible\\s+(?:result|outcome|output|job|version|answer|work|code)\\b",
+        "flags": "i",
+        "why": "'Don't make mistakes', 'Don't change too much', 'Give me the best possible result' ask for nothing in particular (Sam, 9 Dec)."
+      },
+      {
+        "source": "\\b(?:change|edit|touch|put|move|do|use)\\s+(?:it\\s+|them\\s+)?(?:whatever|wherever|however)\\b",
+        "flags": "i",
+        "why": "'Change whatever files you need', 'Put it wherever you think it belongs': the choice is left to Claude (Sam, 9 Dec)."
+      }
+    ],
+    "context": [
+      {
+        "source": "\\b(?:it'?s|this is|that'?s|is)\\s+for\\s+(?:a|an|my|our|some|the)\\s+(?:(?:side|personal|school|work|small|new|big|little|current)\\s+)?(?:project|thing|task|job|assignment|app|website|site)\\b(?!\\s+(?:on|about|called|named|that|which|where|for|with)\\b)",
+        "flags": "i",
+        "why": "'This is for a project I'm working on' says no more than that there is a project (Sam, 9 Dec)."
+      }
+    ],
+    "done": [
+      {
+        "source": "\\blooks?\\s+(?:good|nice|great|professional|better|clean|cool|pretty|modern|perfect)\\b(?!\\s+(?:at|on|in)\\s)|\\b(?:finish|do)\\s+(?:it|everything|this)\\s+(?:perfectly|properly|right|well)\\b",
+        "flags": "i",
+        "why": "A subjective finish ('make it look good', 'finish everything perfectly') is no finished product (Sam, 9 Dec)."
+      }
+    ],
+    "example": [
+      {
+        "source": "\\blike\\s+(?:something|anything|whatever|stuff|everything)\\b",
+        "flags": "i",
+        "why": "'Make it look like something I've seen before' names no reference (Sam, 9 Dec)."
+      },
+      {
+        "source": "\\blike\\s+(?:Apple|Google|Microsoft|Amazon|Meta|Facebook|Netflix|Tesla|Nike|Samsung|Disney)(?:'s)?\\s*(?=[.!?\\n]|$)",
+        "flags": "i",
+        "why": "'Make it like Apple.': a whole company's brand alone, with nothing after it, says nothing about which part to copy (Sam, 9 Dec). A named product or site counts (Sam, 9 Dec: 'like Linear.', 'like Hacker News.', 'like Stripe.'), as do 'like the Stripe pricing page' and 'like example.com'. The brand list is short on purpose: extend it when a label says so."
+      }
+    ],
+    "constraints": [
+      {
+        "source": "\\b(?:don'?t|do not|never)\\s+(?:make|introduce|create|add)\\s+(?:any\\s+)?(?:mistakes|errors|bugs|typos)\\b",
+        "flags": "i",
+        "why": "'Don't make mistakes' limits nothing (Sam, 9 Dec)."
+      },
+      {
+        "source": "\\b(?:don'?t|do not|never)\\s+(?:change|do|add|touch|edit|write)\\s+(?:too\\s+(?:much|many)|anything\\s+(?:unnecessary|stupid|weird|silly|wrong|bad|crazy|extra))\\b|\\b(?:don'?t|do not)\\s+over(?:complicate|think|engineer|do)\\s+(?:it|this|things)\\b",
+        "flags": "i",
+        "why": "'Don't change too much', 'don't do anything unnecessary', 'don't overcomplicate it': no limit you could check (Sam, 9 Dec)."
+      },
+      {
+        "source": "\\bkeep\\s+(?:it|this|things|everything|them)\\s+(?:simple|clean|short|small|tidy|nice|minimal|neat|good|basic|light|lean|sensible|reasonable)\\b(?!\\s+(?:under|below|within|to|at)\\b)",
+        "flags": "i",
+        "why": "'Keep it simple' with no measure (Sam, 9 Dec); 'keep it under 200 lines' still counts."
+      }
+    ]
+  },
+  "bars": {
+    "_about": "Scoring v5 (Sam, 8 Dec; docs/rubric.md 'Rules version 5'). Each point gets 0-5 bars: 0 when the point is not met (or, for Goal, when the whole prompt is a bare request such as 'I want to build a website'); 1 when it is met; +1 for each further distinct detail of that point: another match of its rule, one of Sam's trigger words for it, or one of its detail patterns. A detail inside an earlier one (either way, ignoring case) is not counted again. Score = covered_percent% x covered/7 + bars_percent% x bars/35, out of 10 with one decimal. Hold, tip and quiet still use the points met (limits). Specifics (Sam's labelled examples, 9 Dec): what makes a met point specific (a scope word, a named tool, a number, a list of parts, an order) adds a bar too, even inside a detail already counted, but not when it holds one, and once each.",
+    "max": 5,
+    "covered_percent": 80,
+    "bars_percent": 20,
+    "triggers": {
+      "goal": {
+        "source": "\\b(create|build|develop|analy[sz]e|explain|improve|research|compare|identify|generate|optimi[sz]e|evaluate|solve|design|implement)\\b",
+        "flags": "i",
+        "why": "Sam's Goal trigger words (8 Dec). A further bar for a Goal already met; never meets Goal on its own."
+      },
+      "where": {
+        "source": "\\b(platforms?|environments?|applications?|repositor(?:y|ies)|files?|folders?|codebases?|websites?|databases?|workspaces?|locations?|sections?|components?)\\b",
+        "flags": "i",
+        "why": "Sam's Where trigger words. A further bar only: 'a website' alone names no place."
+      },
+      "context": {
+        "source": "\\b(background|purposes?|objectives?|history|current state|relevant information|requirements?|existing work|audiences?|use cases?|problems?|references?|right now)\\b",
+        "flags": "i",
+        "why": "Sam's Context trigger words. A further bar only; 'Audience: ...' meets Context through met_by."
+      },
+      "done": {
+        "source": "\\b(deliverables?|expected output|final result|success criteria|completion requirements|formats?|structure|functionality|quality standards?|desired outcome|should look like)\\b",
+        "flags": "i",
+        "why": "Sam's Finished product trigger words. A further bar only; 'Expected output: ...' meets it through met_by."
+      },
+      "example": {
+        "source": "\\b(reference material|references?|templates?|samples?|inspiration|benchmarks?|previous version|demonstrations?|similar projects?|ideal output)\\b",
+        "flags": "i",
+        "why": "Sam's Example trigger words. A further bar only."
+      },
+      "constraints": {
+        "source": "\\b(limitations?|restrictions?|requirements?|boundar(?:y|ies)|budget|timeframe|dependenc(?:y|ies)|compatibility|performance|token limits?|scope|exclusions?)\\b",
+        "flags": "i",
+        "why": "Sam's Constraints trigger words. A further bar only: 'good performance' is no limit; 'Budget: $50' meets it through met_by."
+      },
+      "plan": {
+        "source": "\\b(steps?|approach|strateg(?:y|ies)|workflows?|priorities|timeline|milestones?|methodology|implementation|execution|breakdown|verification)\\b",
+        "flags": "i",
+        "why": "Sam's Plan trigger words. A further bar only."
+      }
+    },
+    "met_by": {
+      "where": {
+        "source": "\\b(?:deploy(?:ed|ing|s)?|host(?:ed|ing|s)?|publish(?:ed|es|ing)?|ship(?:ped|ping|s)?|release[ds]?|releasing|upload(?:ed|ing|s)?|push(?:ed|es|ing)?|launch(?:ed|es|ing)?|live|run(?:s|ning)?|put)\\b(?:\\s+[\\w'-]+){0,3}?\\s+(?:to|on|onto|in|into|via|with|using)\\s+(?:the\\s+)?(?:Vercel|Netlify|Heroku|Fly\\.io|Cloudflare(?:\\s+(?:Pages|Workers))?|GitHub\\s+Pages|AWS(?:\\s+(?:Lambda|S3|EC2|Amplify))?|Azure|Google\\s+Cloud|GCP|Firebase|Supabase|DigitalOcean|App\\s+Store|Google\\s+Play|Play\\s+Store|TestFlight|PyPI|Docker\\s+Hub)\\b",
+        "flags": "i",
+        "why": "Where the result goes live: 'deploy it to Vercel', 'publish it on the App Store', 'hosted on Netlify'. A platform named in a story ('we moved to Supabase') is not a place. Meets Where."
+      },
+      "context": {
+        "source": "\\b(?<!\\bcan )(?<!\\bcould )(?<!\\bwould )(?<!\\bwill )(?<!\\bplease )(?<!\\bdo )(?<!\\bdid )(?<!\\bshould )(?:i|we|you)(?:'ve|\\s+have|\\s+get|\\s+got|\\s+already\\s+have|\\s+currently\\s+have|\\s+own|\\s+maintain)\\s+(?:about\\s+|around\\s+|over\\s+|nearly\\s+)?(?:\\d+|two|three|four|five|six|seven|eight|nine|ten|dozens\\s+of|hundreds\\s+of|thousands\\s+of|a\\s+few|several)\\s+(?!(?:minutes?|mins?|hours?|hrs?|seconds?|secs?|days?|weeks?|months?|years?|moments?|tries|attempts|chances?|goes)\\b)[a-z][\\w.-]*|(?:^|(?<=[\\n.!?;]))\\s*(?:background|purpose|objective|current state|audience|use case|problem)\\s*:\\s*\\w|\\b(?:background|purpose|objective|current state|audience|use case|problem)\\s+(?:is|are|was|were)\\s+\\w|\\b(?:i|we)(?:'ve|\\s+have)\\s+(?:been\\s+)?(?:built|building|made|making|written|writing|developed|developing|coded|coding|worked|working|used|using|shipped|shipping|designed|designing|run|running)\\b[^.!?\\n]{0,60}?\\bfor\\s+(?:\\d+\\s+|many\\s+|several\\s+|a\\s+few\\s+|two\\s+|three\\s+|four\\s+|five\\s+|ten\\s+)?(?:years?|months?|decades?)\\b",
+        "flags": "i",
+        "why": "What there is now and who it is for, in Sam's words: 'I have 3 projects', 'you get 3 agents', 'Audience: 8th graders' (a label: at the start or after . ! ? ; or a line break, as v4's), 'the problem is ...', 'I've built web apps for years'. Not a request ('can you run 3 tests', 'could you get two screenshots') nor time to do it in ('you have 5 minutes'). Meets Context."
+      },
+      "done": {
+        "source": "(?<!\\bwant )(?<!\\bwants )(?<!\\bwanted )(?<!\\bneed )(?<!\\bneeds )(?<!\\blike )(?<!\\bme )(?<!\\bus )(?<!\\bable )(?<!\\btry )(?<!\\btrying )(?<!\\bgoing )(?<!\\bbutton )(?<!\\btoggle )(?<!\\blink )(?<!\\boption )(?<!\\bmenu )(?<!\\bway )(?<!\\bform )(?<!\\btool )(?<!\\bscript )(?<!\\bfunction )(?<!\\bcommand )(?<!\\bfeature )(?<!\\bendpoint )(?<!\\bpage )(?<!\\bmodal )(?<!\\bdialog )(?<!\\btab )(?<!\\bswitch )(?<!\\bcheckbox )(?<!\\baction )(?<!\\bshortcut )(?<!\\bapi )(?<!\\bhook )(?<!\\bjob )(?<!\\bservice )(?<!\\bapp )(?<!\\bbot )(?<!\\bcli )(?<!\\bwidget )(?<!\\bcomponent )\\bto\\s+(?:create|produce|generate|render)\\s+(?:(?:a|an|the|some|\\d+|[\\w-]+)\\s+){0,3}?(?:images?|pictures?|renders?|animations?|pdfs?|reports?|charts?|graphs?|diagrams?|slides?|decks?|videos?|mockups?|summar(?:y|ies)|csvs?|spreadsheets?)\\b|(?:^|(?<=[\\n.!?;]))\\s*(?:deliverables?|expected output|final result|success criteria|completion requirements|desired outcome|end result|output|format|structure)\\s*:\\s*\\w|\\b(?:deliverables?|expected output|final result|success criteria|desired outcome|end result)\\s+(?:is|are|should be|must be|will be)\\s+\\w",
+        "flags": "i",
+        "why": "A named deliverable made with something ('blender to create 3d images'), or Sam's trigger words saying what it is ('Expected output: one HTML file', a label as v4's; 'the final result should be a PDF'). Not the request itself ('I want to create a report', 'a button to create a chart') nor a field or section named like a label ('refactor the output: it prints'). Meets Finished product."
+      },
+      "example": {
+        "source": "(?:^|(?<=[\\n.!?;]))\\s*(?:templates?|inspiration|reference material|ideal output|previous version|similar project)\\s*:\\s*\\S|\\b(?:inspiration|reference material|ideal output)\\s+(?:is|are)\\s+\\S",
+        "flags": "i",
+        "why": "Sam's Example trigger words naming one: 'Template: the orders page' (a label, as v4's), 'the inspiration is linear.app'. Not a field called 'template:'. Meets Example."
+      },
+      "constraints": {
+        "source": "(?:^|(?<=[\\n.!?;]))\\s*(?:budget|timeframe|time frame|deadline|token limit|scope|limitations?|restrictions?|boundaries|exclusions?|compatibility|dependencies)\\s*:\\s*\\S|\\b(?:budget|timeframe|time frame|deadline|token limit)\\s+(?:is|of)\\s+(?:about\\s+|around\\s+|under\\s+|at\\s+most\\s+|roughly\\s+)?[$\\d]",
+        "flags": "i",
+        "why": "Sam's Constraints trigger words with a value: 'Budget: $50', 'Scope: the API only' (labels, as v4's), 'the deadline is 3 Dec'. Not a field called 'budget:'. Meets Constraints."
+      },
+      "plan": {
+        "source": "(?:^|(?<=[\\n.!?;]))\\s*(?:approach|strategy|workflow|milestones?|timeline|breakdown|priorities|methodology)\\s*:\\s*\\S",
+        "flags": "i",
+        "why": "Sam's Plan trigger words as a section label: 'Approach: ...', 'Milestones: ...' (at the start or after . ! ? ; or a line break, as v4's). Not a section to add called 'Approach:'. Meets Plan."
+      }
+    },
+    "details": {
+      "where": [
+        {
+          "source": "\\b(?:Vercel|Netlify|Heroku|Fly\\.io|Cloudflare(?:\\s+(?:Pages|Workers))?|GitHub\\s+Pages|AWS(?:\\s+(?:Lambda|S3|EC2|Amplify))?|Azure|Google\\s+Cloud|GCP|Firebase|Supabase|DigitalOcean|App\\s+Store|Google\\s+Play|Play\\s+Store|TestFlight|PyPI|Docker\\s+Hub)\\b",
+          "flags": "i",
+          "why": "A named platform: a further Where bar."
+        },
+        {
+          "source": "\\b(?:exclusively|solely|strictly)\\b|\\bonly (?:in|within|inside|under|to)\\b|\\bwithout (?:modifying|changing|touching|editing|affecting|breaking)\\b",
+          "flags": "i",
+          "why": "A scope: 'exclusively within', 'without modifying'."
+        },
+        {
+          "source": "\\b(?:other|any other|the other|neighbou?ring|surrounding|sibling)\\s+(?:pages?|files?|components?|modules?|folders?|sections?|routes?|screens?|parts?|services?)\\b",
+          "flags": "i",
+          "why": "What is out of bounds: 'other pages'."
+        }
+      ],
+      "context": [
+        {
+          "source": "\\b\\d+\\+?\\s+(?:years?|months?)\\b",
+          "flags": "i",
+          "why": "How long something has been so: a further Context bar ('for 5 years')."
+        },
+        {
+          "source": "\\balready\\b",
+          "flags": "i",
+          "why": "What is done already."
+        },
+        {
+          "source": "\\b(?:uses|using|built (?:with|on|using|in)|runs on|written in)\\s+(?:the\\s+)?(?:React(?:\\.js)?|Vue(?:\\.js)?|Svelte(?:Kit)?|Angular|Next\\.js|Nuxt|Remix|Astro|Django|Flask|FastAPI|Node(?:\\.js)?|Express|Rails|Laravel|Spring|Tailwind(?:\\s+CSS)?|Bootstrap|PostgreSQL|Postgres|MySQL|SQLite|MongoDB|Firebase|Supabase|Python|TypeScript|JavaScript|Rust|Kotlin|SwiftUI|Swift|Flutter|WordPress|Shopify)\\b",
+          "flags": "i",
+          "why": "The stack in use: 'currently uses Next.js'."
+        },
+        {
+          "source": "\\b(?:beginners?|novices?|experts?|students?|developers?|engineers?|designers?|kids|children|teens|seniors|customers|clients|users|staff|employees|admins?|teachers?|parents)\\b",
+          "flags": "i",
+          "why": "Who it is for."
+        },
+        {
+          "source": "\\bwith (?:no|little|some|limited|basic|prior)\\s+[\\w-]+(?:\\s+experience)?\\b",
+          "flags": "i",
+          "why": "What they know: 'with no programming experience'."
+        },
+        {
+          "source": "\\b(?:slow|slowly|crash\\w*|fails?|failing|broken|timeouts?|freezes|lags?)\\b",
+          "flags": "i",
+          "why": "The symptom now: 'remains slow'."
+        },
+        {
+          "source": "\\b(?:large|huge|many|thousands of|millions of|hundreds of)\\s+[\\w-]+|\\b(?:particularly|especially|specifically|mainly|only)\\s+(?:when|on|in|for|with|during|after)\\b|\\bto help\\b|\\bso (?:that|users|people|they|we|i) can\\b",
+          "flags": "i",
+          "why": "When or why exactly: 'large datasets', 'particularly when generating reports', 'to help users'."
+        }
+      ],
+      "done": [
+        {
+          "source": "(?:<=?|>=?|\\b(?:under|below|over|above|within|at most|at least|less than|more than|fewer than|up to|no more than|max(?:imum)?|min(?:imum)?))\\s*\\$?\\d+(?:\\.\\d+)?(?![\\d.:])(?:\\s*(?:%|ms|milliseconds?|seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|px|em|rem|kb|mb|gb|tb|fps|words?|lines?|pages?|items?|rows?|columns?|cards?|screens?|slides?|images?|charts?|users?|requests?|results?|entries|records?|characters?|chars?|tests?|sections?|fields?|buttons?|tabs?|colou?rs?|s|h)\\b)?|(?<![\\w:.\\/$-])\\d+(?:\\.\\d+)?\\s*(?:%|ms|milliseconds?|seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|px|em|rem|kb|mb|gb|tb|fps|words?|lines?|pages?|items?|rows?|columns?|cards?|screens?|slides?|images?|charts?|users?|requests?|results?|entries|records?|characters?|chars?|tests?|sections?|fields?|buttons?|tabs?|colou?rs?|s|h)\\b",
+          "flags": "i",
+          "why": "A measure: a number with a limit word or a unit ('under 50 lines', '< 200 ms', '3 pages'), a further Finished product bar. Not a plain number, a port, an address or a list marker ('localhost:3000', '10.0.0.1', '1. read')."
+        },
+        {
+          "source": "\\b(?:json|csv|pdf|markdown|png|svg|table|chart|graph|spreadsheet)\\b",
+          "flags": "i",
+          "why": "A named output format: a further Finished product bar."
+        },
+        {
+          "source": "\\b(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty)\\s+(?:[\\w-]+\\s+)?(?:charts?|graphs?|tables?|pages?|slides?|sections?|columns?|rows?|items?|cards?|screens?|steps?|questions?|bullets?|fields?|tabs?|buttons?|views?|options?|filters?|examples?|paragraphs?|sentences?|words?|lines?|images?)\\b",
+          "flags": "i",
+          "why": "A count of parts: 'three interactive charts'."
+        },
+        {
+          "source": "\\b[\\w-]+,\\s+(?:[\\w-]+\\s+){0,3}?[\\w-]+,?\\s+(?:and|or)\\s+[\\w-]+",
+          "flags": "i",
+          "why": "A list of three or more parts: 'sources, comparisons, and recommendations'."
+        },
+        {
+          "source": "\\b(?:desktop|mobile|tablet|phone|ios|android)\\s+(?:and|&)\\s+(?:desktop|mobile|tablet|phone|ios|android)\\b|\\bby\\s+[\\w-]+\\s+(?:and|or)\\s+[\\w-]+\\b",
+          "flags": "i",
+          "why": "Where or how it must work: 'desktop and mobile', 'by date and category'."
+        },
+        {
+          "source": "\\b(?:all|every|each)\\s+(?:the\\s+)?(?:tests?|checks?|cases?|pages?|screens?)\\b|\\b(?:remains?|stays?)\\s+(?:intact|unchanged|working|green|the same)\\b|\\b(?:containing|including|that includes?)\\b",
+          "flags": "i",
+          "why": "A check or a required part: 'all tests pass', 'remains intact', 'including its typography'."
+        }
+      ],
+      "example": [
+        {
+          "source": "\\\"[^\\\"\\n]{2,120}\\\"|`[^`\\n]{2,120}`|\\bhttps?:\\/\\/[^\\s)>\\]]+",
+          "flags": "",
+          "why": "A quoted sample or a link: a further Example bar."
+        },
+        {
+          "source": "\\b(?:but|while)\\s+(?:keep|keeping|maintain|maintaining|adapt|adapting|chang\\w+|using|not)\\b|\\bnot (?:its|the|their|our)\\b",
+          "flags": "i",
+          "why": "What to do differently: 'but maintain our existing color palette', 'not its visual design'."
+        },
+        {
+          "source": "\\b(?:compare|check|diff|match)\\w*\\b[^.!?\\n]{0,40}?\\bagainst\\b",
+          "flags": "i",
+          "why": "Checking the result against the reference."
+        }
+      ],
+      "constraints": [
+        {
+          "source": "\\b(?:React(?:\\.js)?|Vue(?:\\.js)?|Svelte(?:Kit)?|Angular|Next\\.js|Nuxt|Remix|Astro|three\\.js|Blender|Tailwind(?:\\s+CSS)?|CSS|HTML|TypeScript|JavaScript|Python|Django|Flask|FastAPI|Node\\.js|Rails|Ruby|Rust|Java|Kotlin|SwiftUI|Swift|Flutter|PostgreSQL|Postgres|MySQL|SQLite|MongoDB|Redis|GraphQL|Docker|pandas|NumPy|pytest|Jest|Vitest|Vite|webpack|Bootstrap|jQuery|Unity|Godot|Figma|Prisma)\\b",
+          "flags": "i",
+          "why": "A named tool, language or framework to use: a further Constraints bar."
+        },
+        {
+          "source": "\\bunless\\b|\\bexcept(?: for)?\\b",
+          "flags": "i",
+          "why": "An exception, so the limit is exact."
+        },
+        {
+          "source": "(?<=\\bwithout )(?:sacrificing|breaking|losing|hurting)\\s+[\\w-]+",
+          "flags": "i",
+          "why": "What must not suffer: 'without sacrificing readability'."
+        },
+        {
+          "source": "\\b(?:the|our)\\s+(?:existing|provided|attached|current)\\s+[\\w-]+|\\b(?:over|instead of|at the expense of)\\s+[\\w-]+(?:\\s+[\\w-]+)?",
+          "flags": "i",
+          "why": "What to keep or prefer: 'the existing API', 'the provided documents', 'over visual complexity'."
+        }
+      ],
+      "plan": [
+        {
+          "source": "(?:^|\\n)[ \\t]*\\d+[.)][ \\t]+\\S+|\\b(?:after that|afterwards|finally)\\b",
+          "flags": "i",
+          "why": "A numbered step or a later step: a further Plan bar."
+        },
+        {
+          "source": "\\b(?:run (?:the |all )?(?:tests|checks|linter)|verify|validate)\\w*",
+          "flags": "i",
+          "why": "A check along the way: 'run tests', 'verify each stage'."
+        },
+        {
+          "source": "\\b(?:two|three|four|five|six|\\d+)\\s+(?:stages|steps|phases|parts|milestones|passes|tasks)\\b|:\\s*[\\w-]+,\\s+[\\w-]+,?\\s+and\\s+[\\w-]+",
+          "flags": "i",
+          "why": "How many stages, or which: 'three stages: research, development, and testing'."
+        },
+        {
+          "source": "\\b(?:identify|list|flag|check for|look for)\\s+(?:any\\s+)?(?:potential|possible)\\s+(?:conflicts|issues|risks|problems|breaking changes|regressions)\\b|\\bsummari[sz]e (?:the |your )?(?:findings|results|changes|issues)\\b",
+          "flags": "i",
+          "why": "A risk check or a report step: 'identify potential conflicts', 'summarize the findings'."
+        },
+        {
+          "source": "\\b(?:then|next)\\b",
+          "flags": "i",
+          "why": "A later step outside the order already counted ('start by reviewing the data, then ...'): a further Plan bar."
+        }
+      ],
+      "goal": [
+        {
+          "source": "\\b(?:and|that|which|then)\\s+(?:also\\s+)?(?:track|visuali[sz]e|identif(?:y|ie)|categori[sz]e|recommend|resolve|summari[sz]e|rank|flag|suggest|predict|calculate|highlight|monitor|measure|report|explain|analy[sz]e|compare|generate|show|display|send|notif(?:y|ie)|export|filter|sort|group|tag|label|grade|detect|remind|schedule|sync|alert|estimate|forecast|classif(?:y|ie)|reduce)s?\\b",
+          "flags": "i",
+          "why": "A further action the result takes ('that tracks', 'and visualizes', 'and recommend')."
+        },
+        {
+          "source": "\\b(?:focused on|aimed at|so that|in order to|with a focus on)\\b",
+          "flags": "i",
+          "why": "What it is for ('focused on improving my bench press')."
+        },
+        {
+          "source": "\\b(?:most|more|least|less|biggest|largest|smallest|fastest|slowest|highest|lowest|worst)\\s+(?!possible\\b)[\\w-]+",
+          "flags": "i",
+          "why": "A criterion to choose by ('the three biggest bottlenecks', 'the more efficient solution')."
+        },
+        {
+          "source": "\\b(?:daily|weekly|monthly|yearly|annual|quarterly|hourly)\\b|\\b(?:low|high|long|short|full|real|multi|single|cross|mid|non|self)-[a-z]+\\b",
+          "flags": "i",
+          "why": "A precise kind of thing ('monthly expenses', 'a low-volume routine')."
+        }
+      ]
+    },
+    "specifics": {
+      "where": [
+        {
+          "source": "\\b(?:existing|current|attached|provided|uploaded|linked|shared)(?=\\s+(?:[\\w-]+\\s+){0,2}?(?:page|screen|component|table|form|section|tab|view|modal|endpoint|menu|panel|sidebar|header|footer|navbar|module|file|folder|workflow|pipeline|frontend|backend|service|controller|package|directory|repo|server|route|spreadsheet|sheet|workbook|notebook|dataset|database|document|app|application|codebase|project|website)s?\\b)",
+          "flags": "i",
+          "why": "The place already exists or was given: 'the existing backend', 'the attached spreadsheet' (a place word follows, so 'the current colours' is not a place)."
+        },
+        {
+          "source": "\\b(?:React(?:\\.js)?|Vue(?:\\.js)?|Svelte(?:Kit)?|Angular|Next\\.js|Nuxt|Remix|Astro|Django|Flask|FastAPI|Node(?:\\.js)?|Express|Rails|Laravel|Spring|Tailwind(?:\\s+CSS)?|Bootstrap|PostgreSQL|Postgres|MySQL|SQLite|MongoDB|Firebase|Supabase|Python|TypeScript|JavaScript|Rust|Kotlin|SwiftUI|Swift|Flutter|WordPress|Shopify)\\s+(?:component|app|application|project|page|backend|frontend|server|service|module|codebase|repo|site|website)s?\\b",
+          "flags": "i",
+          "why": "The place's technology: 'the existing React component', 'the Django app'."
+        }
+      ],
+      "example": [
+        {
+          "source": "\\b(?:typography|spacing|layout|colou?r palette|colou?r scheme|colou?rs|fonts?|structure|structural|formatting|tone|voice|functionality|behaviou?r|navigation|animations?|visual design|look and feel|wording)\\b",
+          "flags": "i",
+          "why": "Which part of the reference to follow: 'for typography and spacing'."
+        }
+      ]
+    },
+    "bare_goal": {
+      "source": "^(?:(?:so|ok|okay|hey|hi)[\\s,]+)?(?:(?:i|we)\\s+(?:really\\s+|just\\s+)?(?:want|need|would\\s+like|'d\\s+like|wanna)\\s+(?:you\\s+)?(?:to\\s+)?|let'?s\\s+|let\\s+us\\s+|please\\s+|(?:can|could|would|will)\\s+you\\s+(?:please\\s+)?|help\\s+me\\s+(?:to\\s+)?)?(?:build|make|create|develop|design|code|write|start|set\\s+up)\\s+(?:me\\s+|us\\s+)?(?:(?:a|an|the|my|our|some|one)\\s+)?(?:(?:new|simple|basic|nice|cool|small|quick|good|great|little|whole|full|fancy|modern|real)\\s+)*(?:website|web\\s*site|web\\s*page|webpage|page|site|app|application|web\\s*app|mobile\\s+app|program|tool|game|project|script|bot|api|dashboard|landing\\s+page|portfolio|blog|store|shop|thing|something|feature|component|system|platform|service)\\s*[.!?]*$",
+      "flags": "i",
+      "why": "The whole prompt is a request with only a generic object ('I want to build a website', 'make an app'): a bare trigger word, so Goal gets no bar (Sam, 8 Dec: 0/10). The v4 rule still meets Goal, so the verdict is unchanged."
+    }
+  },
+  "examples": {
+    "goal": {
+      "good": [
+        "I want to build a dashboard that tracks monthly expenses and visualizes spending trends.",
+        "Help me identify and resolve the three biggest performance bottlenecks in my application.",
+        "Create a low-volume workout routine focused on improving my bench press.",
+        "Compare these two approaches and recommend the more efficient solution.",
+        "Develop a system that categorizes my AI prompts and identifies areas for improvement."
+      ],
+      "alright": [
+        "I want to create a dashboard for tracking finances.",
+        "Help me improve my application's performance.",
+        "Create a workout routine for strength.",
+        "Compare these two approaches.",
+        "Help me analyze my AI usage."
+      ],
+      "bad": [
+        "I want to make something cool.",
+        "Make my application better.",
+        "Help me with my fitness.",
+        "Do something useful with this information.",
+        "I want to improve things."
+      ]
+    },
+    "where": {
+      "good": [
+        "Make changes exclusively within `src/components/dashboard`.",
+        "Update the existing landing page without modifying other pages.",
+        "Use the existing authentication workflow in the backend.",
+        "Reference the attached spreadsheet when calculating the results.",
+        "Implement the new functionality within the existing React component."
+      ],
+      "alright": [
+        "Work within the frontend components.",
+        "Make changes to the landing page.",
+        "Use the existing backend.",
+        "Look at the attached spreadsheet.",
+        "Add the functionality to the React application."
+      ],
+      "bad": [
+        "Work somewhere in the project.",
+        "Change whatever files you need.",
+        "Use the relevant code.",
+        "Look around and figure it out.",
+        "Put it wherever you think it belongs."
+      ]
+    },
+    "context": {
+      "good": [
+        "The application currently uses Next.js and Tailwind CSS, and authentication has already been implemented.",
+        "The intended audience is beginners with no programming experience.",
+        "I've already attempted to optimize the database, but query performance remains slow.",
+        "This project is designed to help users understand and improve their AI usage.",
+        "The current implementation struggles with large datasets, particularly when generating reports."
+      ],
+      "alright": [
+        "The application is built using Next.js.",
+        "This project is intended for beginners.",
+        "I've already tried optimizing the database.",
+        "The project focuses on AI usage.",
+        "The application has some performance issues."
+      ],
+      "bad": [
+        "This is for a project I'm working on.",
+        "Just use the information you have.",
+        "It's supposed to be easy to use.",
+        "I have some code already.",
+        "Make sure you understand everything."
+      ]
+    },
+    "done": {
+      "good": [
+        "The dashboard should display three interactive charts, a monthly spending summary, and responsive layouts for desktop and mobile.",
+        "The implementation is complete when all tests pass and existing functionality remains intact.",
+        "Deliver the research as a structured report containing sources, comparisons, and recommendations.",
+        "The final component should allow users to filter results by date and category.",
+        "Ensure the final design follows the provided reference, including its typography, spacing, and layout."
+      ],
+      "alright": [
+        "The dashboard should display spending information and charts.",
+        "Make sure the implementation works correctly.",
+        "Give me a report summarizing the research.",
+        "Add filters to the component.",
+        "Make the design similar to the reference."
+      ],
+      "bad": [
+        "Make it look good.",
+        "Finish everything perfectly.",
+        "Give me the best possible result.",
+        "Make sure it works.",
+        "Do whatever is necessary to complete it."
+      ]
+    },
+    "example": {
+      "good": [
+        "Use this website as a reference for typography and spacing, but maintain our existing color palette.",
+        "Replicate the functionality of this example, not its visual design.",
+        "Use the attached document as a template for formatting and section structure.",
+        "Follow the layout of the reference image while adapting the content to our project.",
+        "Compare your output against the provided example and identify any structural differences."
+      ],
+      "alright": [
+        "Use this website as inspiration for the design.",
+        "Make something similar to the attached example.",
+        "Follow the formatting of this document.",
+        "Use the image as a design reference.",
+        "Try to recreate the example."
+      ],
+      "bad": [
+        "Make it like Apple.",
+        "Make it look professional.",
+        "Use something similar.",
+        "Just copy the general idea.",
+        "Make it look like something I've seen before."
+      ]
+    },
+    "constraints": {
+      "good": [
+        "Do not introduce additional dependencies unless absolutely necessary.",
+        "Maintain compatibility with the existing API and do not modify authentication functionality.",
+        "Keep the implementation under 200 lines where practical without sacrificing readability.",
+        "Prioritize performance over visual complexity.",
+        "Only use information from the provided documents when generating the report."
+      ],
+      "alright": [
+        "Try to avoid adding unnecessary dependencies.",
+        "Keep the existing functionality where possible.",
+        "Keep the code relatively short.",
+        "Make sure performance is considered.",
+        "Mainly use the provided documents."
+      ],
+      "bad": [
+        "Don't make mistakes.",
+        "Don't change too much.",
+        "Keep it simple.",
+        "Make sure everything is perfect.",
+        "Don't do anything unnecessary."
+      ]
+    },
+    "plan": {
+      "good": [
+        "First, analyze the existing architecture. Then identify the necessary changes, implement them, and run tests before finishing.",
+        "Break the implementation into three stages: research, development, and testing. Verify each stage before proceeding.",
+        "Before making changes, identify potential conflicts with existing functionality.",
+        "Start by reviewing the available data, then identify trends and summarize the findings.",
+        "If you encounter an unexpected dependency, explain the issue and propose an alternative before changing the architecture."
+      ],
+      "alright": [
+        "Review the existing code before making changes.",
+        "Create a plan and test the implementation afterward.",
+        "Identify potential issues before proceeding.",
+        "Review the data and summarize the findings.",
+        "Explain any major problems you encounter."
+      ],
+      "bad": [
+        "Just figure it out.",
+        "Do whatever you think is best.",
+        "Work as quickly as possible.",
+        "Make a plan and get it done.",
+        "Handle everything yourself."
+      ]
+    }
+  }
+}

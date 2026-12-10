@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "status": "proposal: format to agree with Sam; JSON because the project has no dependencies and the mod reads JSON natively",
+  "nudges": [
+    {
+      "id": "caveman-at-80",
+      "skill": "caveman",
+      "when": {"metric": "window_use_ratio", "op": ">=", "value": 0.8},
+      "cooldown_prompts": 10,
+      "max_per_session": 1,
+      "holdout": 0.1,
+      "message": "You are near your usage limit. /caveman cuts reply length."
+    },
+    {
+      "id": "handoff-on-topic-change",
+      "skill": "handoff",
+      "when": {"metric": "topic_changed", "op": "==", "value": true},
+      "cooldown_prompts": 10,
+      "max_per_session": 2,
+      "holdout": 0.1,
+      "message": "New topic. Run /handoff, then /clear, so old context stops costing tokens."
+    },
+    {
+      "id": "handoff-on-context-fill",
+      "skill": "handoff",
+      "when": {"metric": "context_fill", "op": ">=", "value": 0.7},
+      "cooldown_prompts": 20,
+      "max_per_session": 1,
+      "holdout": 0.1,
+      "message": "This chat is getting long. Run /handoff, then /clear, so old context stops costing tokens."
+    },
+    {
+      "id": "grill-me-before-build",
+      "skill": "grill-me",
+      "when": {"metric": "complex_prompt_missing_plan", "op": "==", "value": true},
+      "cooldown_prompts": 5,
+      "max_per_session": 3,
+      "holdout": 0.1,
+      "message": "Big task with no plan. /grill-me asks the key questions first."
+    }
+  ]
+}

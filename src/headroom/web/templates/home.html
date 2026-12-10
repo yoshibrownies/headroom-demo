@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block loader %}{% include "_loader.html" %}{% endblock %}
+{% block main %}
+{#- Read new chats only now, after the loader has gone out; a failed read gives "no data yet". -#}
+{% set home = load_home() %}
+<style>.page-loader{display:none}</style>
+<section class="page-head">
+  <span class="label">Your prompt score</span>
+  <h1>How much Claude has to guess.</h1>
+  <p class="lead">Every task you type in Claude Code is scored out of 10 on the seven points the mod checks at Enter. The higher the score, the less Claude has to guess.</p>
+</section>
+
+{% if home.paused %}
+<p class="muted" id="paused-note">Collecting is paused, so nothing new is read. Turn it back on in <a href="/profile#kept-title">Profile</a>.</p>
+{% endif %}
+{% if home.status == "ok" %}
+<section class="section stack" aria-labelledby="score-title">
+  <h2 id="score-title" class="label">Average of {{ home.tasks }} task{{ "" if home.tasks == 1 else "s" }}</h2>
+  <div class="score-row">
+    <div class="meter" role="img" aria-label="Average score {{ home.average }} out of 10">
+      <div class="filled" style="width: {{ (home.average or 0) * 10 }}%"></div>
+      <div class="ticks"></div>
+    </div>
+    <p class="big-number" data-score>{{ home.average }}<small>/10</small></p>
+  </div>
+  <p class="muted" data-trend>
+    {% set t = home.trend %}
+    {% if t.change is not none %}
+      Last 7 days: {{ t.last_7_days }}/10 over {{ t.last_7_days_tasks }} task{{ "" if t.last_7_days_tasks == 1 else "s" }},
+      {% if t.change > 0 %}up {{ t.change }}{% elif t.change < 0 %}down {{ -t.change }}{% else %}the same as{% endif %}
+      {% if t.change != 0 %} from{% endif %} the 7 days before ({{ t.before }}/10).
+    {% elif t.last_7_days is not none %}
+      Last 7 days: {{ t.last_7_days }}/10 over {{ t.last_7_days_tasks }} task{{ "" if t.last_7_days_tasks == 1 else "s" }}. No tasks in the 7 days before to compare with yet.
+    {% else %}
+      No tasks in the last 7 days.
+    {% endif %}
+  </p>
+</section>
+
+{% set w = home.week or {} %}
+<section class="section stack" aria-labelledby="week-title" data-week>
+  <h2 id="week-title">This week</h2>
+  <div class="tiles">
+    <a class="small-card tile" href="/analytics#token-roadmap">
+      <span class="label">Tokens</span>
+      {% if w.tokens %}
+      <span class="big">{{ w.tokens.total_short }}</span>
+      <span class="muted small">
+        {% if w.tokens.change_pct is not none %}{{ "up" if w.tokens.change_pct >= 0 else "down" }} {{ w.tokens.change_pct|abs|round|int }}% on the week before{% else %}No week before to compare with{% endif %}{% if w.tokens.cached_share is not none %} · {{ w.tokens.cached_share }}% re-read from the chat{% endif %}
+      </span>
+      {% else %}
+      <span class="big">0</span><span class="muted small">No Claude Code replies this week.</span>
+      {% endif %}
+    </a>
+    <a class="small-card tile" href="/analytics#holds">
+      <span class="label">Holds</span>
+      {% if w.holds %}
+      <span class="big">{{ w.holds.holds }}</span>
+      <span class="muted small">{% if w.holds.holds %}{{ w.holds.edited }} edited · {{ w.holds.sent_unchanged }} sent unchanged · {{ w.holds.dismissed }} dismissed{% else %}No prompt held this week.{% endif %}</span>
+      {% else %}
+      <span class="big">–</span><span class="muted small">Holds could not be read.</span>
+      {% endif %}
+    </a>
+    <a class="small-card tile" href="/analytics#nudges-helped">
+      <span class="label">Nudges</span>
+      {% if w.nudges %}
+      <span class="big">{{ w.nudges.shown }}</span>
+      <span class="muted small">{% if w.nudges.shown %}{{ w.nudges.accepted }} taken{% else %}No nudge shown this week.{% endif %}</span>
+      {% else %}
+      <span class="big">–</span><span class="muted small">Nudges could not be read.</span>
+      {% endif %}
+    </a>
+  </div>
+</section>
+
+{% if home.action %}
+<section class="section stack" aria-labelledby="missed-title">
+  <h2 id="missed-title">The points you miss most</h2>
+  <ol class="rows">
+    {% for m in home.most_missed %}
+    <li>
+      <span class="n">{{ "%02d" % loop.index }}</span>
+      <div><h3>{{ m.label }}</h3><p class="muted small">{{ m.check }}</p></div>
+      <span class="mono small">missing in {{ m.share }}%</span>
+    </li>
+    {% endfor %}
+  </ol>
+  <p><a class="button" href="/plan#step-{{ home.action.point }}">Add {{ home.action.label }} to your next prompt</a></p>
+</section>
+{% endif %}
+{% if home.latest %}
+<section class="section stack" aria-labelledby="latest-title" data-latest>
+  <h2 id="latest-title">Your latest tasks</h2>
+  <ol class="rows latest-tasks">
+    {% for t in home.latest %}
+    <li data-latest-row>
+      <div><span>{{ t.when }}</span>{% if t.project %}<span class="muted small"> · {{ t.project }}</span>{% endif %}</div>
+      <span class="pill{% if t.verdict != 'Held' %} quiet{% endif %}">{{ t.verdict }}</span>
+      <span class="score">{{ t.score }}<span class="muted small">/10</span></span>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="muted small">Scores and times only: Headroom never shows what you typed here.</p>
+</section>
+{% endif %}
+{% else %}
+<section class="section">
+  <div class="empty-state" data-empty>
+    <h2>No data yet</h2>
+    <p>{{ home.message }}</p>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

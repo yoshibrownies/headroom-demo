@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}Plan and build{% endblock %}
+{% block main %}
+<section class="page-head">
+  <span class="label">Plan and build</span>
+  <h1>Write the prompt Claude doesn't have to guess.</h1>
+  <p class="lead">Seven steps, one per point the mod checks at Enter. The score goes up as each step makes the prompt more specific. Already have a prompt? Paste it first: what it already says counts, and only the missing steps need you.</p>
+</section>
+
+<div class="builder">
+  <form class="steps" id="builder" aria-label="Prompt builder" autocomplete="off">
+    <section class="draft-card" aria-labelledby="draft-title">
+      <h2 id="draft-title" class="label"><label for="draft">Start from a prompt you already have (optional)</label></h2>
+      <textarea id="draft" name="draft" rows="3" maxlength="{{ max_chars }}" spellcheck="true" placeholder="Paste a prompt here. The steps it already covers are ticked."></textarea>
+      <div class="actions"><button class="button outline" id="missing" type="button">Open the first missing step</button></div>
+    </section>
+    {% for s in steps %}
+    <section class="step-card{% if loop.first %} open{% endif %}" id="step-{{ s.point }}" data-point="{{ s.point }}">
+      <h2 class="step-head">
+        <button class="step-toggle" type="button" aria-expanded="{{ 'true' if loop.first else 'false' }}" aria-controls="body-{{ s.point }}">
+          <span class="pill">Step {{ loop.index }}</span>
+          <span class="step-title" id="title-{{ s.point }}">{{ s.title }}: {{ s.question[:1]|lower }}{{ s.question[1:] }}</span>
+          <span class="tick" aria-hidden="true"></span>
+        </button>
+      </h2>
+      <p class="step-state small" data-state>Not in the prompt yet.</p>
+      <div id="body-{{ s.point }}" class="step-body"{% if not loop.first %} hidden{% endif %}>
+        <dl class="step-lines">
+          <dt>Ask yourself</dt><dd>{{ s.ask }}</dd>
+          <dt>Check</dt><dd>{{ s.check }}</dd>
+          <dt>Say it like</dt><dd>{{ s.say }}</dd>
+        </dl>
+        <textarea id="in-{{ s.point }}" name="{{ s.point }}" aria-labelledby="title-{{ s.point }}" rows="2" maxlength="2000" spellcheck="true"></textarea>
+        <div class="actions"><button class="button outline" type="button" data-next>{{ "Next step" if not loop.last else "Done" }}</button></div>
+      </div>
+    </section>
+    {% endfor %}
+  </form>
+
+  <aside class="score-panel" aria-labelledby="score-title">
+    <h2 id="score-title" class="label">Live score</h2>
+    <p class="big-number" aria-live="polite"><span id="score" data-score>{{ empty.score10 }}</span><small>/10</small></p>
+    <div class="cells" id="cells" role="img" aria-label="{{ empty.met }} of {{ empty.of }} points">
+      {% for point, r in empty.points.items() %}<span class="cell{% if r.met %} met{% endif %}" data-point="{{ point }}" title="Step {{ loop.index }}: {{ r.label }}">{{ loop.index }}</span>{% endfor %}
+    </div>
+    <ul class="checklist" id="checklist" aria-label="What each step needs">
+      {% for s in steps %}
+      <li class="check-item" data-point="{{ s.point }}">
+        <button class="check-line" type="button" data-open="step-{{ s.point }}">
+          <span class="checkbox-box" aria-hidden="true">
+            <span class="checkbox-fill"></span>
+            <span class="checkmark"><svg viewBox="0 0 24 24" class="check-icon" focusable="false"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"></path></svg></span>
+            <span class="success-ripple"></span>
+          </span>
+          <span class="checkbox-text"><b>{{ s.title }}</b> {{ s.check }}</span>
+          <span class="visually-hidden" data-done>Not done yet.</span>
+        </button>
+      </li>
+      {% endfor %}
+    </ul>
+    <p id="next" class="small">Start with the goal.</p>
+    <h3 class="label">Your prompt</h3>
+    <pre class="prompt-box" id="preview">Your prompt shows here as you write it.</pre>
+    <div class="actions">
+      <button class="button" id="copy" type="button">Copy</button>
+      <button class="button outline" id="save" type="button"{% if demo %} disabled title="Saving is off in the demo"{% endif %}>Save to latest prompts</button>
+    </div>
+    {% if demo %}<p class="small muted demo-note" data-demo-note>{{ ai_note }} Saving is off too.</p>{% endif %}
+    <p class="small muted">Scored on this computer with the mod's own rules (rules version {{ empty.rules_version }}). Where counts a named file; this page does not check that it exists.</p>
+  </aside>
+</div>
+
+<section class="section stack" aria-labelledby="latest-title">
+  <h2 id="latest-title">Your latest prompts</h2>
+  <ol class="latest" id="latest">
+    {% for e in prompts %}
+    <li class="latest-item">
+      <pre class="prompt-box">{{ e.text }}</pre>
+      <div class="latest-meta"><span class="label">{{ e.score10 }}/10</span><button class="button outline" type="button" data-copy>Copy</button></div>
+    </li>
+    {% endfor %}
+  </ol>
+  <p id="no-prompts" class="muted"{% if prompts %} hidden{% endif %}>Prompts you save here are kept on this computer only, and show up here.</p>
+</section>
+{% endblock %}
+
+{% block scripts %}<script nonce="{{ csp_nonce }}">{% raw %}
+{
+// Plan and build: the prompt is the seven steps' text, in order, one paragraph each. Every
+// change asks /api/score (the rubric engine) for the live score; nothing is scored in here.
+const $ = (id) => document.getElementById(id);
+const form = $("builder");
+const cards = [...form.querySelectorAll(".step-card")];
+// A pasted draft leads the prompt; each step's text follows, in order.
+const fields = [$("draft"), ...cards.map((c) => c.querySelector("textarea"))];
+const prompt = () => fields.map((f) => f.value.trim()).filter(Boolean).join("\n\n");
+let last = null; // the latest score, to find the first missing step
+const checks = [...$("checklist").children];
+
+// One step open at a time: opening one folds the others. Folded fields keep their text.
+function setOpen(card, isOpen) {
+  card.classList.toggle("open", isOpen);
+  card.querySelector(".step-toggle").setAttribute("aria-expanded", String(isOpen));
+  card.querySelector(".step-body").hidden = !isOpen;
+}
+function openStep(card, focus = true) {
+  cards.forEach((c) => setOpen(c, c === card));
+  if (!card) return;
+  card.scrollIntoView({ block: "nearest" });
+  if (focus) card.querySelector("textarea").focus();
+}
+cards.forEach((card, i) => {
+  card.querySelector(".step-toggle").addEventListener("click", () => {
+    if (card.classList.contains("open")) setOpen(card, false); else openStep(card);
+  });
+  card.querySelector("[data-next]").addEventListener("click", () => {
+    if (cards[i + 1]) openStep(cards[i + 1]); else { setOpen(card, false); $("copy").focus(); }
+  });
+});
+// A checklist line opens its own step.
+$("checklist").addEventListener("click", (e) => {
+  const line = e.target.closest("[data-open]");
+  if (line) openStep(document.getElementById(line.dataset.open));
+});
+$("missing").addEventListener("click", () => {
+  const first = last && cards.find((c) => !last.points[c.dataset.point].met);
+  if (!last) openStep(cards[0]);
+  else if (first) openStep(first);
+  else $("next").textContent = "All seven points are in. Copy it into Claude Code.";
+});
+const post = (url, text) => fetch(url, {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+}).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+
+function draw(s, text) {
+  last = s;
+  const one = (n) => Number(n).toFixed(1);
+  $("score").textContent = one(s.score10);
+  $("cells").setAttribute("aria-label", `${s.met} of ${s.of} points`);
+  [...$("cells").children].forEach((cell) => cell.classList.toggle("met", s.points[cell.dataset.point].met));
+  let next = null;
+  cards.forEach((card) => {
+    const r = s.points[card.dataset.point];
+    card.classList.toggle("met", r.met);
+    card.querySelector("[data-state]").textContent = r.met
+      ? (r.evidence ? `In the prompt: "${r.evidence}".` : "In the prompt.")
+      : "Not in the prompt yet.";
+    if (!r.met && next === null) next = r.label;
+  });
+  // The checklist under the score: a line ticks (and animates, in the stylesheet) when the
+  // rubric engine finds its point in the prompt, and unticks if the point goes again.
+  checks.forEach((item) => {
+    const met = s.points[item.dataset.point].met;
+    item.classList.toggle("checked", met);
+    item.querySelector("[data-done]").textContent = met ? "Done." : "Not done yet.";
+  });
+  $("next").textContent = !text ? "Start with the goal."
+    : next === null ? "All seven points are in. Copy it into Claude Code."
+    : `Next: ${next}.`;
+  $("preview").textContent = text || "Your prompt shows here as you write it.";
+}
+
+let timer = null, asked = 0;
+function rescore() {
+  const text = prompt(), n = ++asked;
+  post("/api/score", text)
+    .then((s) => { if (n === asked) draw(s, text); })
+    .catch(() => { $("next").textContent = "Could not score it. Is headroom still running?"; });
+}
+form.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(rescore, 150); });
+form.addEventListener("submit", (e) => e.preventDefault());
+
+function copy(text, button) {
+  const done = () => { const was = button.textContent; button.textContent = "Copied"; setTimeout(() => { button.textContent = was; }, 1500); };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => {});
+}
+$("copy").addEventListener("click", (e) => { const text = prompt(); if (text) copy(text, e.currentTarget); });
+
+function showLatest(list) {
+  const ol = $("latest");
+  ol.replaceChildren(...list.map((entry) => {
+    const li = document.createElement("li"); li.className = "latest-item";
+    const pre = document.createElement("pre"); pre.className = "prompt-box"; pre.textContent = entry.text;
+    const meta = document.createElement("div"); meta.className = "latest-meta";
+    const score = document.createElement("span"); score.className = "label"; score.textContent = `${Number(entry.score10).toFixed(1)}/10`;
+    const button = document.createElement("button"); button.className = "button outline"; button.type = "button";
+    button.dataset.copy = ""; button.textContent = "Copy";
+    meta.append(score, button); li.append(pre, meta);
+    return li;
+  }));
+  $("no-prompts").hidden = list.length > 0;
+}
+$("save").addEventListener("click", (e) => {
+  const text = prompt(), button = e.currentTarget;
+  if (!text) return;
+  post("/api/prompts", text).then((list) => {
+    showLatest(list);
+    button.textContent = "Saved"; setTimeout(() => { button.textContent = "Save to latest prompts"; }, 1500);
+  }).catch(() => { $("next").textContent = "Could not save it. Is headroom still running?"; });
+});
+$("latest").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-copy]");
+  if (button) copy(button.closest("li").querySelector("pre").textContent, button);
+});
+
+// From Home's "Add <point>" link: start at that step.
+const start = location.hash.startsWith("#step-") && document.getElementById(location.hash.slice(1));
+if (start) openStep(start);
+}
+</script>{% endraw %}{% endblock %}

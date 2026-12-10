@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Advisor{% endblock %}
+{% block main %}
+<section class="page-head">
+  <span class="label">Advisor</span>
+  <h1>Habits worth changing.</h1>
+  <p class="lead">Headroom looks at your own history for habits that waste tokens or leave out what Claude needs, and gives one next step for each. Every number comes from your files on this computer; nothing is sent anywhere.</p>
+</section>
+
+<section class="section stack" aria-labelledby="advice-title">
+  <h2 id="advice-title">Your advice</h2>
+  {% if demo %}<p class="small muted demo-note" data-demo-note>{{ ai_note }} This advice comes from fixed templates over the made-up history.</p>{% endif %}
+  <p class="muted" id="advice-note" aria-live="polite">Reading your history…</p>
+  <div class="grid" id="advice" data-count="0"></div>
+  <div class="empty-state" id="advice-empty" data-empty hidden>
+    <h3>Nothing to advise yet</h3>
+    <p id="advice-empty-note"></p>
+  </div>
+</section>
+
+<script nonce="{{ csp_nonce }}">
+{% raw %}
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function show(body) {
+  const list = document.getElementById("advice");
+  const note = document.getElementById("advice-note");
+  const empty = document.getElementById("advice-empty");
+  list.replaceChildren();
+  const advice = Array.isArray(body.advice) ? body.advice : [];
+  list.dataset.count = String(advice.length);
+  if (!advice.length) {
+    note.hidden = true;
+    document.getElementById("advice-empty-note").textContent = body.note || "No data yet.";
+    empty.hidden = false;
+    return;
+  }
+  empty.hidden = true;
+  note.hidden = false;
+  note.textContent = body.note || "";
+  advice.forEach((item) => {
+    const card = el("article", "card");
+    card.dataset.rule = item.rule_id;
+    card.appendChild(el("h3", "", item.headline));
+    card.appendChild(el("p", "", item.why));
+    const step = el("p", "");
+    step.appendChild(el("strong", "", "Next step: "));
+    step.appendChild(document.createTextNode(item.next_step));
+    card.appendChild(step);
+    if (Array.isArray(item.evidence) && item.evidence.length) {
+      const ul = el("ul", "small muted");
+      item.evidence.forEach((line) => ul.appendChild(el("li", "", line)));
+      card.appendChild(ul);
+    }
+    list.appendChild(card);
+  });
+}
+fetch("/api/advisor")
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))))
+  .then((body) => (body.status === "no data" ? show({ advice: [], note: body.message }) : show(body)))
+  .catch(() => show({ advice: [], note: "Could not read your history. Run headroom advise." }));
+{% endraw %}
+</script>
+{% endblock %}

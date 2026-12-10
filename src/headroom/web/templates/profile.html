@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block main %}
+{% set p = memory.get("profile") or {} %}
+{% set snap = memory.get("snapshot") or {} %}
+{% set rates = memory.get("nudge_rates") or {} %}
+{% set eps = memory.get("episodes") or {} %}
+{% set hits = memory.get("limit_hits") or {} %}
+<section class="page-head">
+  <span class="label">Profile</span>
+  <h1>What Headroom knows about you.</h1>
+  <p class="lead">What it has learned from your prompts, what you tell it, and everything it keeps, to view, export or delete. All of it stays on this computer.</p>
+  <nav class="tabs page-menu" aria-label="On this page">
+    <a href="#learned-title">What Headroom has learned</a>
+    <a href="#tell-title">What you tell Headroom</a>
+    <a href="#kept-title">What Headroom keeps</a>
+  </nav>
+</section>
+
+<!-- ---------- What Headroom has learned (the memory facade, read-only) ---------- -->
+<section class="section stack" aria-labelledby="learned-title" data-layer="profile" data-status="{{ p.status or 'no data' }}">
+  <h2 id="learned-title">What Headroom has learned</h2>
+  {% if p.status == "ok" %}
+    {% set d = p.data %}
+    <p class="muted">From {{ d.tasks }} task{{ "" if d.tasks == 1 else "s" }}{% if d.average is not none %}, average {{ d.average }}/10{% endif %}. Recent tasks count more: a task's weight halves every {{ d.half_life_days|int }} days.</p>
+    {% if not d.enough_data %}
+    <p class="muted" data-few>Headroom needs about 10 tasks before it knows your habits; until then the mod uses its built-in order.</p>
+    {% endif %}
+    <h3 class="label">The points you usually miss</h3>
+    {% set missed = d.points|selectattr("miss_rate")|sort(attribute="miss_rate", reverse=true)|list %}
+    {% macro point_row(s, n) %}
+      <li>
+        <span class="n">{{ "%02d" % n }}</span>
+        <div><h3>{{ s.label }}</h3><p class="muted small">{{ steps[s.point].check if s.point in steps else "" }}</p></div>
+        <span class="row-end">
+          <span class="mono small">missing in {{ (s.miss_rate * 100)|round|int }}%</span>
+          <a class="button outline small-button" href="/plan#step-{{ s.point }}">Practise it</a>
+        </span>
+      </li>
+    {% endmacro %}
+    {% if missed %}
+    <ol class="rows">
+      {% for s in missed[:3] %}{{ point_row(s, loop.index) }}{% endfor %}
+    </ol>
+    {% if missed|length > 3 %}
+    <details class="more" data-more-points>
+      <summary class="small muted">Show all {{ missed|length }}</summary>
+      <ol class="rows">
+        {% for s in missed[3:] %}{{ point_row(s, loop.index + 3) }}{% endfor %}
+      </ol>
+    </details>
+    {% endif %}
+    {% else %}
+    <p class="muted">You met every point in every task. Nothing to work on.</p>
+    {% endif %}
+    <h3 class="label">How holds went</h3>
+    {% set c = d.coach %}
+    {% if c.holds %}
+    <p>The mod held {{ c.holds }} prompt{{ "" if c.holds == 1 else "s" }}: you improved {{ c.improved }}, sent {{ c.sent_unchanged }} unchanged and skipped {{ c.skipped }}.</p>
+    {% else %}
+    <p class="muted">The mod has not held a prompt yet.</p>
+    {% endif %}
+  {% elif p.status == "not built" %}
+    <div class="empty-state"><h3>Not built yet</h3><p>Your profile comes with a later build.</p></div>
+  {% else %}
+    <div class="empty-state" data-empty><h3>No data yet</h3><p>Headroom needs about 10 tasks before it knows your habits. Use Claude Code, then run <code>headroom profile</code>.</p></div>
+  {% endif %}
+</section>
+
+<section class="section stack" aria-labelledby="projects-title" data-layer="snapshot" data-status="{{ snap.status or 'no data' }}">
+  <h2 id="projects-title" class="label">Per project</h2>
+  {% set projects = (snap.data or {}).get("projects") or [] %}
+  {% if snap.status == "ok" and projects %}
+  {% set named = names if names is mapping and names.get("status") is none else {} %}
+  {% macro project_row(pr, n) %}
+    <li>
+      <span class="n">{{ "%02d" % n }}</span>
+      <div>{% if named.get(pr.key) %}<h3>{{ named[pr.key] }}</h3>{% else %}<h3 class="mono">project {{ pr.key[:8] }}</h3>{% endif %}<p class="muted small">{{ pr.tasks }} task{{ "" if pr.tasks == 1 else "s" }}</p></div>
+      <span class="small">{% if pr.weakest %}usually misses {{ pr.weakest[:3]|join(", ") }}{% else %}nothing missed{% endif %}</span>
+    </li>
+  {% endmacro %}
+  {% set enough = projects|selectattr("enough_data")|list %}
+  {% set few = projects|rejectattr("enough_data")|list %}
+  {% if enough %}
+  <ol class="rows">
+    {% for pr in enough %}{{ project_row(pr, loop.index) }}{% endfor %}
+  </ol>
+  {% else %}
+  <p class="muted">No project has 10 tasks yet, so none has habits of its own.</p>
+  {% endif %}
+  {% if few %}
+  <details class="more" data-few-projects>
+    <summary class="small muted">{{ few|length }} more with fewer than 10 tasks</summary>
+    <ol class="rows">
+      {% for pr in few %}{{ project_row(pr, loop.index + enough|length) }}{% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+  <p class="muted small">Names come from your folders and stay on this computer. The mod finds each project by a short code of its folder, and the file it reads keeps no name.</p>
+  {% else %}
+  <p class="muted">{{ "Not built yet." if snap.status == "not built" else "No data yet." }}</p>
+  {% endif %}
+</section>
+
+{% if rates.status == "ok" %}
+<section class="section stack" aria-labelledby="nudges-title" data-layer="nudge_rates" data-status="{{ rates.status or 'no data' }}">
+  <h2 id="nudges-title" class="label">Nudges you took</h2>
+  <ol class="rows">
+    {% for id, r in rates.data|dictsort %}
+    <li>
+      <span class="n">{{ "%02d" % loop.index }}</span>
+      <div><h3 class="mono">{{ id }}</h3><p class="muted small">shown {{ r.shown }} time{{ "" if r.shown == 1 else "s" }}</p></div>
+      <span class="mono small">taken {{ r.accepted }} ({{ (r.rate * 100)|round|int }}%)</span>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
+<section class="section stack" aria-labelledby="more-title">
+  <h2 id="more-title" class="label">Also remembered</h2>
+  <ol class="rows">
+    <li data-layer="episodes" data-status="{{ eps.status or 'no data' }}">
+      <span class="n">01</span>
+      <div><h3>Your tasks and how they went</h3>
+        <p class="muted small">{% if eps.status == "ok" %}{{ eps.data.episodes }} tasks, {{ eps.data.complex }} complex; {{ eps.data.with_redo }} needed a redo, {{ eps.data.interrupted }} were interrupted.{% elif eps.status == "not built" %}Not built yet.{% else %}No data yet.{% endif %}</p></div>
+    </li>
+    <li data-layer="limit_hits" data-status="{{ hits.status or 'no data' }}">
+      <span class="n">02</span>
+      <div><h3>Usage limits reached</h3>
+        <p class="muted small">{% if hits.status == "ok" %}{{ hits.data.hits }} time{{ "" if hits.data.hits == 1 else "s" }} in everything kept. The Limit hits card on Analytics shows when.{% elif hits.status == "not built" %}Not built yet.{% else %}No data yet.{% endif %}</p></div>
+    </li>
+  </ol>
+</section>
+
+<!-- ---------- What you tell Headroom ---------- -->
+<section class="section stack" aria-labelledby="tell-title">
+  <h2 id="tell-title">What you tell Headroom</h2>
+  <p class="muted">A few details about you. Kept on this computer only. For now they change nothing Headroom does, and never your score.</p>
+  <form id="details" class="details-form" autocomplete="off">
+    {% for key, label, hint in fields %}
+    <label class="field">
+      <span>{{ label }}</span>
+      <input type="text" name="{{ key }}" value="{{ details[key] }}" maxlength="{{ max_detail }}" placeholder="{{ hint }}">
+    </label>
+    {% endfor %}
+    <p class="row-end"><button class="button" type="submit"{% if demo %} disabled title="Saving is off in the demo"{% endif %}>Save details</button><span id="details-said" class="small muted" aria-live="polite"></span></p>
+  </form>
+</section>
+
+<!-- ---------- What Headroom keeps ---------- -->
+<section class="section stack" aria-labelledby="kept-title">
+  <h2 id="kept-title">What Headroom keeps</h2>
+  <p class="muted">Everything is in Headroom's folder on this computer (<code>headroom where</code>). Nothing is sent anywhere.</p>
+  <div class="row-end" id="collecting" data-paused="{{ 'yes' if paused else 'no' }}">
+    {% if paused %}
+    <p><strong>Collecting is paused.</strong> Headroom reads nothing new from Claude Code's logs, so a deleted history stays deleted. The mod still keeps its own hold log.</p>
+    <button class="button outline small-button" type="button" data-collect="on">Collect again</button>
+    {% else %}
+    <p>Headroom reads new lines from Claude Code's logs each time Home or Analytics opens. A deleted history comes back from those logs unless you pause collecting first.</p>
+    <button class="button outline small-button" type="button" data-collect="off"{% if demo %} disabled{% endif %}>Pause collecting</button>
+    {% endif %}
+  </div>
+  <ol class="rows kept" id="kept">
+    {% for k in kept %}
+    <li data-kind="{{ k.id }}" data-present="{{ 'yes' if k.present else 'no' }}">
+      <span class="n">{{ k.number }}</span>
+      <div>
+        <h3>{{ k.title }}</h3>
+        <p class="muted small">{{ k.about }}</p>
+        <p class="mono small" data-size>{% if k.present %}{{ k.files }} file{{ "" if k.files == 1 else "s" }}, {{ "%.1f"|format(k.bytes / 1048576) if k.bytes >= 104858 else ((k.bytes / 1024)|round(1)) }} {{ "MB" if k.bytes >= 104858 else "KB" }}{% else %}Nothing kept.{% endif %}</p>
+        <pre class="prompt-box small" data-view hidden></pre>
+      </div>
+      <span class="row-end actions">
+        <button class="button outline small-button" type="button" data-act="view"{% if not k.present %} disabled{% endif %}>View</button>
+        {% if demo %}<button class="button outline small-button" type="button" data-act="export" disabled>Export</button>
+        {% else %}<a class="button outline small-button" data-act="export" href="/api/profile/export?kind={{ k.id }}"{% if not k.present %} aria-disabled="true" tabindex="-1"{% endif %}>Export</a>{% endif %}
+        <button class="button outline small-button danger" type="button" data-act="delete"{% if demo or not k.present %} disabled{% endif %}>Delete</button>
+      </span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% if demo %}
+  <p><button class="button" type="button" id="export-all" disabled>Export everything</button>
+    <button class="button outline danger" type="button" id="delete-all" disabled>Delete everything</button></p>
+  <p class="muted small demo-note" data-demo-note>Export, delete and saving are off in the demo: this is made-up data, not yours.</p>
+  {% else %}
+  <p><a class="button" href="/api/profile/export">Export everything</a>
+    <button class="button outline danger" type="button" id="delete-all">Delete everything</button></p>
+  {% endif %}
+  <p class="muted">The export holds Claude Code's full logs, so it may include secrets Claude read. Keep it private.</p>
+</section>
+
+<script nonce="{{ csp_nonce }}">
+{% raw %}
+const said = document.getElementById("details-said");
+document.getElementById("details").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target).entries());
+  try {
+    const r = await fetch("/api/profile/details", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    said.textContent = r.ok ? "Saved." : "Could not save. Keep each detail short.";
+  } catch (err) { said.textContent = "Could not save."; }
+});
+
+document.getElementById("kept").addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-act]");
+  const row = button && button.closest("[data-kind]");
+  if (!row) return;
+  const kind = row.dataset.kind, title = row.querySelector("h3").textContent;
+  if (button.dataset.act === "export" && row.dataset.present === "no") { e.preventDefault(); return; }
+  if (button.dataset.act === "view") {
+    const pre = row.querySelector("[data-view]");
+    if (!pre.hidden) { pre.hidden = true; button.textContent = "View"; return; }
+    const r = await fetch(`/api/profile/kept/${encodeURIComponent(kind)}`);
+    pre.textContent = r.ok ? JSON.stringify(await r.json(), null, 2) : "Could not read it.";
+    pre.hidden = false; button.textContent = "Hide";
+  }
+  if (button.dataset.act === "delete") {
+    if (!confirm(`Delete "${title}"? This cannot be undone.`)) return;
+    const r = await fetch("/api/profile/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, confirm: kind }) });
+    if (r.ok) location.reload(); else alert("Could not delete it.");
+  }
+});
+document.querySelector("#collecting [data-collect]").addEventListener("click", async (event) => {
+  const paused = event.currentTarget.dataset.collect === "off";
+  const r = await fetch("/api/profile/collecting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paused }) });
+  if (r.ok) location.reload(); else alert("Could not change it.");
+});
+document.getElementById("delete-all").addEventListener("click", async () => {
+  const typed = prompt('This deletes everything Headroom keeps on this computer (the installed mod stays). It cannot be undone.\n\nType "delete everything" to go ahead.');
+  if (typed === null) return;
+  const r = await fetch("/api/profile/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "everything", confirm: typed.trim().toLowerCase() }) });
+  if (r.ok) location.reload(); else alert('Nothing was deleted. Type "delete everything" exactly.');
+});
+{% endraw %}
+</script>
+{% endblock %}
